@@ -40,6 +40,11 @@ Without it, release builds are unsigned.
 
 Do not commit APKs, `outputs/`, `keystore.properties`, or `*.jks`.
 
+R8 optimization is intentionally disabled for release builds: AGP 9's
+`optimization { enable = true; packageScope = ... }` produced an
+`IllegalAccessError` in Kotlin collections at launch. Re-enable only after
+testing a release build on a real device.
+
 ## Installing on the phone
 
 - First install: uninstall any earlier debug build first (different signature).
