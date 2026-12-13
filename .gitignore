@@ -30,3 +30,5 @@ local.properties
 # Local env / secrets
 .env
 .env.*
+
+keystore.properties
