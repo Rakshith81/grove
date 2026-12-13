@@ -1,5 +1,8 @@
 package com.rakshith.mypersonalos.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
@@ -36,6 +40,8 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,27 +50,36 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ThemeMode
+import com.rakshith.mypersonalos.backup.GroveBackup
 import com.rakshith.mypersonalos.ui.common.SectionHeader
+import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -80,8 +95,65 @@ fun SettingsScreen(
     habitCount: Int,
     noteCount: Int,
     exerciseCount: Int,
-    mealCount: Int
+    mealCount: Int,
+    onDataRestored: () -> Unit
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    var backupFailed by remember { mutableStateOf(false) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            backupFailed = false
+            backupStatus = "Preparing backup…"
+            runCatching {
+                val json = GroveBackup.export(context)
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("Could not write the selected file.")
+                }
+            }.onSuccess {
+                backupStatus = "Backup saved. Keep the file somewhere private."
+            }.onFailure { error ->
+                backupFailed = true
+                backupStatus = error.message ?: "Could not save the backup."
+            }
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) pendingRestoreUri = uri
+    }
+
+    fun restore(uri: Uri) {
+        scope.launch {
+            backupFailed = false
+            backupStatus = "Restoring backup…"
+            runCatching {
+                val json = withContext(Dispatchers.IO) {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                        ?: error("Could not read the selected file.")
+                }
+                GroveBackup.restore(context, json)
+            }.onSuccess { summary ->
+                onDataRestored()
+                backupStatus = "Restored ${summary.transactions} transactions, " +
+                    "${summary.tasks} tasks, ${summary.exercises} exercises and ${summary.meals} meals."
+            }.onFailure { error ->
+                backupFailed = true
+                backupStatus = error.message ?: "Could not restore the backup."
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -130,6 +202,22 @@ fun SettingsScreen(
                     noteCount = noteCount,
                     exerciseCount = exerciseCount,
                     mealCount = mealCount
+                )
+            }
+
+            item { SectionHeader(title = "Backup") }
+            item {
+                BackupCard(
+                    status = backupStatus,
+                    failed = backupFailed,
+                    onExport = {
+                        exportLauncher.launch("grove-backup-${LocalDate.now()}.json")
+                    },
+                    onRestore = {
+                        restoreLauncher.launch(
+                            arrayOf("application/json", "text/plain", "application/octet-stream")
+                        )
+                    }
                 )
             }
 
@@ -225,13 +313,38 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Grove 1.0 · offline by design",
+                        "Grove 1.1 · offline by design",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
         }
+    }
+
+    pendingRestoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { pendingRestoreUri = null },
+            title = { Text("Restore backup?") },
+            text = {
+                Text(
+                    "This replaces every record on this phone — money, tasks, habits, notes, " +
+                        "workouts, meals and settings — with the contents of the backup file. " +
+                        "It cannot be undone."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingRestoreUri = null
+                        restore(uri)
+                    }
+                ) { Text("Restore") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRestoreUri = null }) { Text("Cancel") }
+            }
+        )
     }
 }
 
@@ -354,7 +467,7 @@ private fun DataCard(
                 Spacer(Modifier.weight(1f))
             }
             Text(
-                "Saved in private Room databases on this phone. Deleting the app removes them.",
+                "Saved in private Room databases on this phone. Deleting the app removes them, so export a backup first.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -386,6 +499,57 @@ private fun DataStat(icon: ImageVector, count: Int, label: String, modifier: Mod
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1
             )
+        }
+    }
+}
+
+@Composable
+private fun BackupCard(
+    status: String?,
+    failed: Boolean,
+    onExport: () -> Unit,
+    onRestore: () -> Unit
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                    Icon(
+                        Icons.Default.Backup,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(10.dp).size(22.dp)
+                    )
+                }
+                Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(
+                        "Backup and restore",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Save every record — money, tasks, habits, notes, workouts, meals and settings — " +
+                            "as one JSON file. Keep it somewhere private: the file is not encrypted.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onExport, modifier = Modifier.weight(1f)) {
+                    Text("Export")
+                }
+                OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) {
+                    Text("Restore")
+                }
+            }
+            status?.let { message ->
+                Text(
+                    message,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

@@ -141,6 +141,12 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
         preferences.foodBudgetPaise = foodBudgetPaise
     }
 
+    /** Re-read targets after a backup restore changes shared preferences. */
+    fun reloadTargets() {
+        foodBudgetPaise = preferences.foodBudgetPaise
+        proteinTargetGrams = preferences.proteinTargetGrams
+    }
+
     fun applyPlan(result: PlanResult) {
         val entities = result.meals.mapIndexed { index, meal ->
             DietMealEntity(

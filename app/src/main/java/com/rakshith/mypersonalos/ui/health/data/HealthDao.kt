@@ -11,6 +11,9 @@ interface HealthDao {
     @Query("SELECT * FROM workout_exercises ORDER BY dayIndex ASC, sortOrder ASC, name COLLATE NOCASE ASC")
     fun observeExercises(): Flow<List<WorkoutExerciseEntity>>
 
+    @Query("SELECT * FROM workout_exercises")
+    suspend fun getAllExercises(): List<WorkoutExerciseEntity>
+
     @Upsert
     suspend fun saveExercise(exercise: WorkoutExerciseEntity)
 
@@ -41,6 +44,9 @@ interface HealthDao {
     @Query("SELECT * FROM diet_meals ORDER BY sortOrder ASC, name COLLATE NOCASE ASC")
     fun observeMeals(): Flow<List<DietMealEntity>>
 
+    @Query("SELECT * FROM diet_meals")
+    suspend fun getAllMeals(): List<DietMealEntity>
+
     @Upsert
     suspend fun saveMeal(meal: DietMealEntity)
 
@@ -62,6 +68,15 @@ interface HealthDao {
     @Transaction
     suspend fun replaceMeals(meals: List<DietMealEntity>) {
         deleteAllMeals()
+        saveMeals(meals)
+    }
+
+    /** Replace the whole workout + diet plan when a backup is restored. */
+    @Transaction
+    suspend fun replaceAll(exercises: List<WorkoutExerciseEntity>, meals: List<DietMealEntity>) {
+        deleteAllExercises()
+        deleteAllMeals()
+        saveExercises(exercises)
         saveMeals(meals)
     }
 }

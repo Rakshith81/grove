@@ -327,7 +327,15 @@ class MainActivity : ComponentActivity() {
                                 habitCount = taskViewModel.habits.size,
                                 noteCount = taskViewModel.notes.size,
                                 exerciseCount = healthViewModel.exercises.size,
-                                mealCount = healthViewModel.meals.size
+                                mealCount = healthViewModel.meals.size,
+                                onDataRestored = {
+                                    displayName = preferences.displayName
+                                    themeMode = preferences.themeMode
+                                    balanceHidden = preferences.balanceHidden
+                                    healthViewModel.reloadTargets()
+                                    TodayTasksWidgetProvider.updateAll(this@MainActivity)
+                                    MonthlyMoneyWidgetProvider.updateAll(this@MainActivity)
+                                }
                             )
                         }
                     }
