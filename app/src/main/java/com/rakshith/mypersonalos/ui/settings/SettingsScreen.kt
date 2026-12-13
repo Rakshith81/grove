@@ -1,0 +1,409 @@
+package com.rakshith.mypersonalos.ui.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.BrightnessAuto
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Repeat
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Storage
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.Widgets
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.ThemeMode
+import com.rakshith.mypersonalos.ui.common.SectionHeader
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    displayName: String,
+    themeMode: ThemeMode,
+    onDisplayNameChange: (String) -> Unit,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onBackClick: () -> Unit,
+    transactionCount: Int,
+    investmentCount: Int,
+    taskCount: Int,
+    habitCount: Int,
+    noteCount: Int,
+    exerciseCount: Int,
+    mealCount: Int
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Settings", fontWeight = FontWeight.Bold)
+                        Text(
+                            "Make it yours, then keep it private",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBackClick) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { paddingValues ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(paddingValues),
+            contentPadding = PaddingValues(start = 18.dp, top = 8.dp, end = 18.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            item { ProfileCard(displayName = displayName, onDisplayNameChange = onDisplayNameChange) }
+
+            item {
+                Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            }
+            item { ThemeCard(themeMode = themeMode, onThemeModeChange = onThemeModeChange) }
+
+            item { SectionHeader(title = "Your data on this device") }
+            item {
+                DataCard(
+                    transactionCount = transactionCount,
+                    investmentCount = investmentCount,
+                    taskCount = taskCount,
+                    habitCount = habitCount,
+                    noteCount = noteCount,
+                    exerciseCount = exerciseCount,
+                    mealCount = mealCount
+                )
+            }
+
+            item { SectionHeader(title = "How this app works") }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.CloudOff,
+                    title = "Manual tracking only",
+                    body = "Money is entered by you. The app never connects to UPI, banks, SMS, email, market prices or live transaction feeds."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.Alarm,
+                    title = "Reminders and widgets",
+                    body = "Timed tasks use Android notifications once permission is allowed. The Today Tasks and Monthly Money widgets read the same local app data."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.Mic,
+                    title = "Voice and assistant",
+                    body = "Voice input uses Android's on-device speech service when supported. The assistant works with built-in commands and keeps your conversation on this phone."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.FitnessCenter,
+                    title = "Fitness and diet",
+                    body = "The seven-day workout checklist, exercise list, protein target and meal plan live only on this phone. Protein values and food costs are estimates you can edit; they are not medical or financial advice."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.Lock,
+                    title = "Protection",
+                    body = "Android app backup is disabled. This build does not add a separate biometric lock or database encryption layer, so protecting your phone lock still matters."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.Widgets,
+                    title = "Add home-screen widgets",
+                    body = "Long-press your home screen, choose Widgets, find Grove, then add Grove · Today or Grove · Money."
+                )
+            }
+
+            item { SectionHeader(title = "Privacy") }
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)) {
+                            Icon(
+                                Icons.Default.Security,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(10.dp).size(24.dp)
+                            )
+                        }
+                        Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                "Private local build",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                "Your records stay in private Room databases inside this app. Nothing is uploaded, and finance data is never sent to any AI service.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .8f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Grove 1.0 · offline by design",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(displayName: String, onDisplayNameChange: (String) -> Unit) {
+    var draft by remember(displayName) { mutableStateOf(displayName) }
+    val focusManager = LocalFocusManager.current
+    val trimmed = draft.trim()
+    val changed = trimmed.isNotEmpty() && trimmed != displayName
+    fun commit() {
+        if (changed) onDisplayNameChange(trimmed)
+        focusManager.clearFocus()
+    }
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                    Text(
+                        trimmed.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
+                        modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+                Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                    Text("Your profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Used for the greeting on your Home screen.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { if (it.length <= 30) draft = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Display name") },
+                singleLine = true,
+                shape = MaterialTheme.shapes.medium,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { commit() }),
+                trailingIcon = {
+                    if (changed) {
+                        IconButton(onClick = { commit() }) {
+                            Icon(Icons.Default.Check, contentDescription = "Save name")
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ThemeCard(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                "Choose how the app looks. System follows your phone's light or dark setting.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    val icon = when (mode) {
+                        ThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
+                        ThemeMode.LIGHT -> Icons.Default.LightMode
+                        ThemeMode.DARK -> Icons.Default.DarkMode
+                    }
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        modifier = Modifier.weight(1f),
+                        label = { Text(mode.label, maxLines = 1) },
+                        leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DataCard(
+    transactionCount: Int,
+    investmentCount: Int,
+    taskCount: Int,
+    habitCount: Int,
+    noteCount: Int,
+    exerciseCount: Int,
+    mealCount: Int
+) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DataStat(Icons.Default.AccountBalanceWallet, transactionCount, "Transactions", Modifier.weight(1f))
+                DataStat(Icons.Default.TrendingUp, investmentCount, "Investments", Modifier.weight(1f))
+                DataStat(Icons.Default.Checklist, taskCount, "Tasks", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DataStat(Icons.Default.Repeat, habitCount, "Habits", Modifier.weight(1f))
+                DataStat(Icons.Default.Notes, noteCount, "Notes", Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DataStat(Icons.Default.FitnessCenter, exerciseCount, "Exercises", Modifier.weight(1f))
+                DataStat(Icons.Default.Restaurant, mealCount, "Meals", Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
+            }
+            Text(
+                "Saved in private Room databases on this phone. Deleting the app removes them.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun DataStat(icon: ImageVector, count: Int, label: String, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    count.toString(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(icon: ImageVector, title: String, body: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
+            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp).size(22.dp))
+            }
+            Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}

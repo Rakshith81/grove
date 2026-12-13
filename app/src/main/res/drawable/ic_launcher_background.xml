@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Graphite base: quiet, neutral, no colour cast. -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="108"
+                android:endY="108"
+                android:startX="0"
+                android:startY="0"
+                android:type="linear">
+                <item android:color="#FF323436" android:offset="0.0" />
+                <item android:color="#FF232426" android:offset="0.55" />
+                <item android:color="#FF131416" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Soft top-left light for depth. -->
+    <path android:pathData="M30,26 m-46,0 a46,46 0 1,1 92,0 a46,46 0 1,1 -92,0">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:centerX="30"
+                android:centerY="26"
+                android:gradientRadius="58"
+                android:type="radial">
+                <item android:color="#22FFFFFF" android:offset="0.0" />
+                <item android:color="#00FFFFFF" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Quiet bottom accent ring. -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,96 a42,42 0 0,1 84,0"
+        android:strokeColor="#18FFFFFF"
+        android:strokeWidth="1.5" />
+</vector>

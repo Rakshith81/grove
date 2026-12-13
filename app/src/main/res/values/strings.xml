@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Grove</string>
+    <string name="widget_today_tasks_name">Grove · Today</string>
+    <string name="widget_today_tasks_description">Today’s tasks and quick completion</string>
+    <string name="widget_monthly_money_name">Grove · Money</string>
+    <string name="widget_monthly_money_description">This month’s manually tracked money totals</string>
+</resources>

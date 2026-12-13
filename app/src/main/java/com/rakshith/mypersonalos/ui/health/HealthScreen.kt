@@ -1,0 +1,962 @@
+package com.rakshith.mypersonalos.ui.health
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.ui.common.formatMoney
+import com.rakshith.mypersonalos.ui.theme.expenseColor
+import com.rakshith.mypersonalos.ui.theme.incomeColor
+import com.rakshith.mypersonalos.ui.theme.warningColor
+import java.time.LocalDate
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HealthScreen(viewModel: HealthViewModel) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text("Fitness & Diet", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Workout checklist, protein plan and food budget",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(
+                selectedTabIndex = tab,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ) {
+                Tab(
+                    selected = tab == 0,
+                    onClick = { tab = 0 },
+                    text = { Text("Workout") },
+                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+                Tab(
+                    selected = tab == 1,
+                    onClick = { tab = 1 },
+                    text = { Text("Diet") },
+                    icon = { Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                )
+            }
+            when (tab) {
+                0 -> WorkoutTab(viewModel)
+                else -> DietTab(viewModel)
+            }
+        }
+    }
+}
+
+/* ------------------------------------------------------------------ workout */
+
+@Composable
+private fun WorkoutTab(viewModel: HealthViewModel) {
+    var editingExercise by remember { mutableStateOf<HealthExercise?>(null) }
+    var dialogDay by remember { mutableIntStateOf(1) }
+    var showExerciseDialog by remember { mutableStateOf(false) }
+    var deletingExercise by remember { mutableStateOf<HealthExercise?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "THIS WEEK",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "${viewModel.weekDone} of ${viewModel.weekTotal} exercises done",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        TextButton(onClick = { confirmReset = true }) { Text("Reset week") }
+                    }
+                    LinearProgressIndicator(
+                        progress = {
+                            if (viewModel.weekTotal == 0) 0f
+                            else viewModel.weekDone.toFloat() / viewModel.weekTotal
+                        },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Checks clear automatically every Monday",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(onClick = { confirmRestore = true }) { Text("Restore plan") }
+                    }
+                }
+            }
+        }
+
+        WorkoutDays.forEach { day ->
+            val dayExercises = viewModel.exercises
+                .filter { it.dayIndex == day.index }
+                .sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text(
+                            "DAY ${day.index}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            day.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            day.focus,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            dialogDay = day.index
+                            editingExercise = null
+                            showExerciseDialog = true
+                        }
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add")
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    if (dayExercises.isEmpty()) {
+                        Text(
+                            "No exercises yet. Add the first one.",
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Column {
+                            dayExercises.forEachIndexed { index, exercise ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 52.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant
+                                    )
+                                }
+                                ExerciseRow(
+                                    exercise = exercise,
+                                    done = exercise.completedWeek == viewModel.weekKey,
+                                    onToggle = { viewModel.toggleExercise(exercise) },
+                                    onEdit = {
+                                        dialogDay = exercise.dayIndex
+                                        editingExercise = exercise
+                                        showExerciseDialog = true
+                                    },
+                                    onDelete = { deletingExercise = exercise }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item { Spacer(Modifier.height(16.dp)) }
+    }
+
+    if (showExerciseDialog) {
+        val day = WorkoutDays.first { it.index == dialogDay }
+        ExerciseDialog(
+            day = day,
+            existing = editingExercise,
+            onDismiss = { showExerciseDialog = false },
+            onSave = { name, sets, reps, tempo ->
+                viewModel.saveExercise(editingExercise?.id, dialogDay, name, sets, reps, tempo)
+                showExerciseDialog = false
+            }
+        )
+    }
+
+    deletingExercise?.let { exercise ->
+        AlertDialog(
+            onDismissRequest = { deletingExercise = null },
+            title = { Text("Delete exercise?") },
+            text = { Text("‘${exercise.name}’ will be removed from Day ${exercise.dayIndex}.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteExercise(exercise.id)
+                    deletingExercise = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deletingExercise = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset this week?") },
+            text = { Text("All exercise ticks will be cleared. The exercises themselves stay.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.resetWeek()
+                    confirmReset = false
+                }) { Text("Reset") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (confirmRestore) {
+        AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text("Restore the default plan?") },
+            text = { Text("Your current exercises and this week's ticks will be replaced with the original seven-day plan.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.restoreDefaultWorkout()
+                    confirmRestore = false
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun ExerciseRow(
+    exercise: HealthExercise,
+    done: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = done,
+            onCheckedChange = { onToggle() },
+            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                exercise.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+            )
+            val volumeLine = when {
+                exercise.sets == "—" && exercise.reps == "—" -> exercise.tempo
+                exercise.sets == "1" -> exercise.reps
+                else -> "${exercise.sets} sets × ${exercise.reps}"
+            }
+            if (volumeLine.isNotBlank() && volumeLine != "—") {
+                Text(
+                    volumeLine,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (exercise.tempo.isNotBlank() && exercise.tempo != "—" && exercise.tempo != volumeLine) {
+                Text(
+                    "Tempo ${exercise.tempo}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Exercise options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Edit") },
+                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    onClick = { menuOpen = false; onEdit() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete") },
+                    leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                    onClick = { menuOpen = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseDialog(
+    day: WorkoutDay,
+    existing: HealthExercise?,
+    onDismiss: () -> Unit,
+    onSave: (name: String, sets: String, reps: String, tempo: String) -> Unit
+) {
+    var name by remember(existing) { mutableStateOf(existing?.name.orEmpty()) }
+    var sets by remember(existing) { mutableStateOf(existing?.sets.orEmpty()) }
+    var reps by remember(existing) { mutableStateOf(existing?.reps.orEmpty()) }
+    var tempo by remember(existing) {
+        mutableStateOf(existing?.tempo?.takeIf { it != "—" }.orEmpty())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) "Add exercise" else "Edit exercise") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Day ${day.index} · ${day.title}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Exercise name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = sets,
+                        onValueChange = { sets = it },
+                        label = { Text("Sets") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = reps,
+                        onValueChange = { reps = it },
+                        label = { Text("Reps") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                OutlinedTextField(
+                    value = tempo,
+                    onValueChange = { tempo = it },
+                    label = { Text("Tempo / notes") },
+                    placeholder = { Text("3:1:2:1") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank(),
+                onClick = { onSave(name, sets, reps, tempo) }
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+/* --------------------------------------------------------------------- diet */
+
+@Composable
+private fun DietTab(viewModel: HealthViewModel) {
+    var editingMeal by remember { mutableStateOf<DietMeal?>(null) }
+    var showMealDialog by remember { mutableStateOf(false) }
+    var deletingMeal by remember { mutableStateOf<DietMeal?>(null) }
+    var showTargets by remember { mutableStateOf(false) }
+    var confirmRestore by remember { mutableStateOf(false) }
+
+    var request by rememberSaveable { mutableStateOf("65g protein under ₹4,500") }
+    var plan by remember { mutableStateOf<PlanResult?>(null) }
+
+    val target = viewModel.proteinTargetGrams
+    val protein = viewModel.proteinToday
+    val plannedCost = viewModel.plannedMonthlyCostPaise
+    val budget = viewModel.foodBudgetPaise
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.extraLarge,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "PROTEIN TODAY",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    "$protein g",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    "  of $target g target",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
+                        }
+                        TextButton(onClick = { showTargets = true }) { Text("Targets") }
+                    }
+                    LinearProgressIndicator(
+                        progress = { if (target <= 0) 0f else (protein.toFloat() / target).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = if (protein >= target) incomeColor() else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    Text(
+                        "Tick each meal as you eat it. The checklist starts fresh every day.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "FOOD BUDGET",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "${formatMoney(plannedCost)} estimated / month",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Budget ${formatMoney(budget)} · meal costs are estimates",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    LinearProgressIndicator(
+                        progress = {
+                            if (budget <= 0L) 0f
+                            else (plannedCost.toFloat() / budget).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        color = if (budget > 0 && plannedCost > budget) warningColor() else MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                    )
+                    if (budget > 0L && plannedCost > budget) {
+                        Text(
+                            "${formatMoney(plannedCost - budget)} above the monthly food budget",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = warningColor()
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Today's meals",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = {
+                    editingMeal = null
+                    showMealDialog = true
+                }) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add meal")
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                if (viewModel.meals.isEmpty()) {
+                    Text(
+                        "No meals yet. Add one or build a plan below.",
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    Column {
+                        viewModel.meals.sortedBy { it.sortOrder }.forEachIndexed { index, meal ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 52.dp),
+                                    color = MaterialTheme.colorScheme.outlineVariant
+                                )
+                            }
+                            MealRow(
+                                meal = meal,
+                                done = meal.completedDate == LocalDate.now().toString(),
+                                onToggle = { viewModel.toggleMeal(meal) },
+                                onEdit = {
+                                    editingMeal = meal
+                                    showMealDialog = true
+                                },
+                                onDelete = { deletingMeal = meal }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = MaterialTheme.colorScheme.surfaceVariant
+                        ) {
+                            Icon(
+                                Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(8.dp).size(18.dp)
+                            )
+                        }
+                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                            Text(
+                                "Local plan builder",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Runs on this phone from a fixed food catalogue",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Text(
+                        "Set a protein target and a monthly food budget. The builder picks the closest combination of five meals without using a network or a cloud model.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = request,
+                        onValueChange = { request = it },
+                        label = { Text("What do you want?") },
+                        placeholder = { Text("65g protein under ₹4,500") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(
+                            onClick = {
+                                val targets = parsePlanRequest(request, target, budget)
+                                plan = buildDietPlan(targets.proteinGrams, targets.monthlyBudgetPaise)
+                            }
+                        ) { Text("Build plan") }
+                        TextButton(onClick = { plan = buildDietPlan(target, budget) }) { Text("Use current targets") }
+                    }
+                    plan?.let { result ->
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Text(
+                            "${result.totalProtein} g protein · ${formatMoney(result.monthlyCostPaise)} / month estimated",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (!result.withinBudget) {
+                            Text(
+                                "Closest match — this is above the requested monthly budget.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = warningColor()
+                            )
+                        }
+                        result.meals.forEach { meal ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "${meal.proteinGrams}g",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = incomeColor(),
+                                    modifier = Modifier.width(30.dp)
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(meal.name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
+                                    Text(
+                                        meal.items,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Button(onClick = {
+                                viewModel.applyPlan(result)
+                                plan = null
+                            }) { Text("Apply to checklist") }
+                            TextButton(onClick = { plan = null }) { Text("Discard") }
+                        }
+                    }
+                    TextButton(
+                        onClick = { confirmRestore = true },
+                        modifier = Modifier.align(Alignment.Start)
+                    ) { Text("Restore default 68g plan") }
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Protein values and costs are estimates for planning, not medical or financial advice. Prices vary by brand and city.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+
+    if (showMealDialog) {
+        MealDialog(
+            existing = editingMeal,
+            onDismiss = { showMealDialog = false },
+            onSave = { name, items, proteinGrams, costPaise ->
+                viewModel.saveMeal(editingMeal?.id, name, items, proteinGrams, costPaise)
+                showMealDialog = false
+            }
+        )
+    }
+
+    deletingMeal?.let { meal ->
+        AlertDialog(
+            onDismissRequest = { deletingMeal = null },
+            title = { Text("Delete meal?") },
+            text = { Text("‘${meal.name}’ will be removed from the daily checklist.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteMeal(meal.id)
+                    deletingMeal = null
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { deletingMeal = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (showTargets) {
+        TargetsDialog(
+            proteinTarget = target,
+            foodBudgetPaise = budget,
+            onDismiss = { showTargets = false },
+            onSave = { grams, budgetPaise ->
+                viewModel.updateTargets(grams, budgetPaise)
+                showTargets = false
+            }
+        )
+    }
+
+    if (confirmRestore) {
+        AlertDialog(
+            onDismissRequest = { confirmRestore = false },
+            title = { Text("Restore the default diet?") },
+            text = { Text("The five-meal 68g plan will replace the current checklist. Today's ticks will clear.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.restoreDefaultDiet()
+                    confirmRestore = false
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { confirmRestore = false }) { Text("Cancel") } }
+        )
+    }
+}
+
+@Composable
+private fun MealRow(
+    meal: DietMeal,
+    done: Boolean,
+    onToggle: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = done,
+            onCheckedChange = { onToggle() },
+            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                meal.name,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                meal.items,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                "${meal.proteinGrams} g protein · ${formatMoney(meal.costPaise)} / day",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else incomeColor()
+            )
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Meal options", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Edit") },
+                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                    onClick = { menuOpen = false; onEdit() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete") },
+                    leadingIcon = { Icon(Icons.Default.DeleteOutline, contentDescription = null) },
+                    onClick = { menuOpen = false; onDelete() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MealDialog(
+    existing: DietMeal?,
+    onDismiss: () -> Unit,
+    onSave: (name: String, items: String, proteinGrams: Int, costPaise: Long) -> Unit
+) {
+    var name by remember(existing) { mutableStateOf(existing?.name.orEmpty()) }
+    var items by remember(existing) { mutableStateOf(existing?.items.orEmpty()) }
+    var protein by remember(existing) { mutableStateOf(existing?.proteinGrams?.takeIf { it > 0 }?.toString().orEmpty()) }
+    var rupees by remember(existing) {
+        mutableStateOf(existing?.costPaise?.takeIf { it > 0 }?.let { (it / 100).toString() }.orEmpty())
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) "Add meal" else "Edit meal") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Meal") },
+                    placeholder = { Text("Breakfast") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = items,
+                    onValueChange = { items = it },
+                    label = { Text("Food items and portions") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = protein,
+                        onValueChange = { protein = it.filter(Char::isDigit) },
+                        label = { Text("Protein (g)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = rupees,
+                        onValueChange = { rupees = it.filter(Char::isDigit) },
+                        label = { Text("Cost (₹ / day)") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = name.isNotBlank() && items.isNotBlank(),
+                onClick = {
+                    onSave(
+                        name,
+                        items,
+                        protein.toIntOrNull() ?: 0,
+                        (rupees.toLongOrNull() ?: 0L) * 100L
+                    )
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun TargetsDialog(
+    proteinTarget: Int,
+    foodBudgetPaise: Long,
+    onDismiss: () -> Unit,
+    onSave: (proteinGrams: Int, budgetPaise: Long) -> Unit
+) {
+    var protein by remember { mutableStateOf(proteinTarget.toString()) }
+    var budget by remember { mutableStateOf((foodBudgetPaise / 100).toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Daily targets") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = protein,
+                    onValueChange = { protein = it.filter(Char::isDigit).take(3) },
+                    label = { Text("Protein target (g)") },
+                    supportingText = { Text("The plan aims for 60–70 g.") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = budget,
+                    onValueChange = { budget = it.filter(Char::isDigit).take(6) },
+                    label = { Text("Monthly food budget (₹)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = (protein.toIntOrNull() ?: 0) in 30..150,
+                onClick = {
+                    onSave(
+                        protein.toIntOrNull() ?: proteinTarget,
+                        (budget.toLongOrNull() ?: 0L) * 100L
+                    )
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
