@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,7 +40,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import com.rakshith.mypersonalos.ui.theme.expenseColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
@@ -410,7 +411,10 @@ private fun ExerciseDialog(
         title = { Text(if (existing == null) "Add exercise" else "Edit exercise") },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
@@ -418,36 +422,33 @@ private fun ExerciseDialog(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                OutlinedTextField(
+                GroveTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Exercise name") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Exercise name",
+                    placeholder = "Incline DB Press"
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GroveTextField(
                         value = sets,
                         onValueChange = { sets = it },
-                        label = { Text("Sets") },
-                        singleLine = true,
+                        label = "Sets",
+                        placeholder = "3–4",
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GroveTextField(
                         value = reps,
                         onValueChange = { reps = it },
-                        label = { Text("Reps") },
-                        singleLine = true,
+                        label = "Reps",
+                        placeholder = "8–10",
                         modifier = Modifier.weight(1f)
                     )
                 }
-                OutlinedTextField(
+                GroveTextField(
                     value = tempo,
                     onValueChange = { tempo = it },
-                    label = { Text("Tempo / notes") },
-                    placeholder = { Text("3:1:2:1") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Tempo / notes",
+                    placeholder = "3:1:2:1"
                 )
             }
         },
@@ -471,13 +472,15 @@ private fun DietTab(viewModel: HealthViewModel) {
     var showTargets by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
 
-    var request by rememberSaveable { mutableStateOf("65g protein under ₹4,500") }
     var plan by remember { mutableStateOf<PlanResult?>(null) }
 
     val target = viewModel.proteinTargetGrams
     val protein = viewModel.proteinToday
     val plannedCost = viewModel.plannedMonthlyCostPaise
     val budget = viewModel.foodBudgetPaise
+    var request by rememberSaveable(target, budget) {
+        mutableStateOf("$target" + "g protein under " + formatMoney(budget))
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -652,13 +655,12 @@ private fun DietTab(viewModel: HealthViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    OutlinedTextField(
+                    GroveTextField(
                         value = request,
                         onValueChange = { request = it },
-                        label = { Text("What do you want?") },
-                        placeholder = { Text("65g protein under ₹4,500") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        label = "What do you want?",
+                        placeholder = "70g protein under ₹5,000",
+                        supportingText = "Protein in grams and a monthly rupee limit."
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Button(
@@ -856,39 +858,39 @@ private fun MealDialog(
         title = { Text(if (existing == null) "Add meal" else "Edit meal") },
         text = {
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
+                GroveTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Meal") },
-                    placeholder = { Text("Breakfast") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Meal",
+                    placeholder = "Breakfast"
                 )
-                OutlinedTextField(
+                GroveTextField(
                     value = items,
                     onValueChange = { items = it },
-                    label = { Text("Food items and portions") },
+                    label = "Food items and portions",
+                    placeholder = "2 eggs + 60g oats + 1 banana",
+                    singleLine = false,
                     minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth()
+                    maxLines = 4
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
+                    GroveTextField(
                         value = protein,
-                        onValueChange = { protein = it.filter(Char::isDigit) },
-                        label = { Text("Protein (g)") },
-                        singleLine = true,
+                        onValueChange = { protein = it.filter(Char::isDigit).take(3) },
+                        label = "Protein (g)",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
-                    OutlinedTextField(
+                    GroveTextField(
                         value = rupees,
-                        onValueChange = { rupees = it.filter(Char::isDigit) },
-                        label = { Text("Cost (₹ / day)") },
-                        singleLine = true,
+                        onValueChange = { rupees = it.filter(Char::isDigit).take(5) },
+                        label = "Cost (₹ / day)",
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.weight(1f)
                     )
@@ -926,23 +928,23 @@ private fun TargetsDialog(
         onDismissRequest = onDismiss,
         title = { Text("Daily targets") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
+            Column(
+                Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GroveTextField(
                     value = protein,
                     onValueChange = { protein = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Protein target (g)") },
-                    supportingText = { Text("The plan aims for 60–70 g.") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Protein target (g)",
+                    supportingText = "The daily protein the plan should aim for.",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
-                OutlinedTextField(
+                GroveTextField(
                     value = budget,
                     onValueChange = { budget = it.filter(Char::isDigit).take(6) },
-                    label = { Text("Monthly food budget (₹)") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Monthly food budget (₹)",
+                    supportingText = "Meal costs are estimates, not live prices.",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             }
         },

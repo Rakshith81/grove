@@ -13,7 +13,10 @@ data class Task(
     val scheduledMinute: Int?,
     val reminderEnabled: Boolean,
     val isCompleted: Boolean,
-    val completedAtMillis: Long?
+    val completedAtMillis: Long?,
+    val recurrence: TaskRecurrence = TaskRecurrence(),
+    /** Shared by every occurrence of one repeating task; null for a one-off. */
+    val seriesId: String? = null
 )
 
 data class Habit(val id: String, val title: String)

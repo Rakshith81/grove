@@ -4,7 +4,14 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "tasks", indices = [Index("scheduledDate"), Index("isCompleted")])
+@Entity(
+    tableName = "tasks",
+    indices = [
+        Index("scheduledDate"),
+        Index("isCompleted"),
+        Index(value = ["seriesId", "scheduledDate"], unique = true)
+    ]
+)
 data class TaskEntity(
     @PrimaryKey val id: String,
     val title: String,
@@ -14,7 +21,17 @@ data class TaskEntity(
     val scheduledMinute: Int?,
     val reminderEnabled: Boolean = false,
     val isCompleted: Boolean = false,
-    val completedAtMillis: Long? = null
+    val completedAtMillis: Long? = null,
+    /** NONE, DAILY, WEEKDAYS, WEEKLY, MONTHLY or YEARLY. */
+    val repeatKind: String = "NONE",
+    /** Daily/weekly/monthly/yearly spacing. Weekdays always use 1. */
+    val repeatInterval: Int = 1,
+    /** Weekly selected days as a Monday-first bit mask. 0 means the start date's weekday. */
+    val repeatDays: Int = 0,
+    /** ISO local date after which the series stops, or null for no end. */
+    val repeatUntil: String? = null,
+    /** Shared by every occurrence of one repeating task; null for a one-off. */
+    val seriesId: String? = null
 )
 
 @Entity(tableName = "habits")

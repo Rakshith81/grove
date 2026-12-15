@@ -22,7 +22,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -36,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.epochToUtcDateMillis
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import com.rakshith.mypersonalos.ui.common.localDateToEpochMillis
@@ -111,38 +111,30 @@ fun AddTransactionDialog(
                     )
                 }
 
-                OutlinedTextField(
+                GroveTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("Description") },
-                    placeholder = { Text(if (income) "Monthly salary" else "Lunch with friends") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Description",
+                    placeholder = if (income) "Monthly salary" else "Lunch with friends"
                 )
 
-                OutlinedTextField(
+                val amountInvalid = amount.isNotBlank() && (numericAmount == null || numericAmount <= 0.0)
+                GroveTextField(
                     value = amount,
                     onValueChange = { value ->
                         if (value.isEmpty() || value.matches(Regex("^\\d{0,9}(\\.\\d{0,2})?$"))) amount = value
                     },
-                    label = { Text("Amount (₹)") },
+                    label = "Amount (₹)",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    isError = amount.isNotBlank() && (numericAmount == null || numericAmount <= 0.0),
-                    supportingText = {
-                        if (amount.isNotBlank() && (numericAmount == null || numericAmount <= 0.0)) {
-                            Text("Enter an amount greater than zero")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
+                    isError = amountInvalid,
+                    supportingText = if (amountInvalid) "Enter an amount greater than zero" else null
                 )
 
-                OutlinedTextField(
+                GroveTextField(
                     value = category,
                     onValueChange = { category = it },
-                    label = { Text("Category") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    label = "Category",
+                    placeholder = "Choose a category"
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(suggestions) { option ->
@@ -162,12 +154,13 @@ fun AddTransactionDialog(
                     )
                 }
 
-                OutlinedTextField(
+                GroveTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("Note (optional)") },
+                    label = "Note (optional)",
+                    singleLine = false,
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    maxLines = 4
                 )
             }
         },
@@ -225,24 +218,22 @@ fun InvestmentDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                OutlinedTextField(
-                    name,
-                    { name = it },
-                    label = { Text("Name") },
-                    placeholder = { Text("Index fund SIP") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                GroveTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = "Name",
+                    placeholder = "Index fund SIP"
                 )
-                OutlinedTextField(
-                    amount,
-                    { value ->
+                val amountInvalid = amount.isNotBlank() && (numericAmount == null || numericAmount <= 0.0)
+                GroveTextField(
+                    value = amount,
+                    onValueChange = { value ->
                         if (value.isEmpty() || value.matches(Regex("^\\d{0,9}(\\.\\d{0,2})?$"))) amount = value
                     },
-                    label = { Text("Amount invested (₹)") },
+                    label = "Amount invested (₹)",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                    isError = amount.isNotBlank() && (numericAmount == null || numericAmount <= 0.0),
-                    modifier = Modifier.fillMaxWidth()
+                    isError = amountInvalid,
+                    supportingText = if (amountInvalid) "Enter an amount greater than zero" else null
                 )
                 Text("Type", style = MaterialTheme.typography.labelLarge)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -261,12 +252,13 @@ fun InvestmentDialog(
                         modifier = Modifier.padding(start = 8.dp)
                     )
                 }
-                OutlinedTextField(
-                    note,
-                    { note = it },
-                    label = { Text("Note (optional)") },
+                GroveTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = "Note (optional)",
+                    singleLine = false,
                     minLines = 2,
-                    modifier = Modifier.fillMaxWidth()
+                    maxLines = 4
                 )
                 Text(
                     "Manual contribution log only. No live prices, valuations or bank access.",
@@ -321,16 +313,15 @@ fun BudgetDialog(
         title = { Text(title, fontWeight = FontWeight.SemiBold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    amount,
-                    { value ->
+                GroveTextField(
+                    value = amount,
+                    onValueChange = { value ->
                         if (value.isEmpty() || value.matches(Regex("^\\d{0,9}(\\.\\d{0,2})?$"))) amount = value
                     },
-                    label = { Text("Monthly limit (₹)") },
+                    label = "Monthly limit (₹)",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
                     isError = amount.isNotBlank() && !valid,
-                    modifier = Modifier.fillMaxWidth()
+                    supportingText = if (amount.isNotBlank() && !valid) "Enter a limit greater than zero" else null
                 )
                 supportingText?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

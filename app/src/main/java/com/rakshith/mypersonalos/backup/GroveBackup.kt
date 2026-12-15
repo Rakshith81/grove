@@ -32,7 +32,8 @@ import org.json.JSONObject
  */
 object GroveBackup {
     const val FORMAT = "grove-backup"
-    const val VERSION = 1
+    /** Version 2 adds repeat rules; version 1 backups still restore. */
+    const val VERSION = 2
 
     data class Summary(
         val transactions: Int,
@@ -251,6 +252,11 @@ object GroveBackup {
         .put("reminderEnabled", reminderEnabled)
         .put("isCompleted", isCompleted)
         .toNullable("completedAtMillis", completedAtMillis)
+        .put("repeatKind", repeatKind)
+        .put("repeatInterval", repeatInterval)
+        .put("repeatDays", repeatDays)
+        .toNullable("repeatUntil", repeatUntil)
+        .toNullable("seriesId", seriesId)
 
     private fun JSONObject.toTask() = TaskEntity(
         id = requiredId(),
@@ -261,7 +267,12 @@ object GroveBackup {
         scheduledMinute = nullableInt("scheduledMinute"),
         reminderEnabled = optBoolean("reminderEnabled"),
         isCompleted = optBoolean("isCompleted"),
-        completedAtMillis = nullableLong("completedAtMillis")
+        completedAtMillis = nullableLong("completedAtMillis"),
+        repeatKind = optString("repeatKind").ifBlank { "NONE" },
+        repeatInterval = optInt("repeatInterval", 1).coerceAtLeast(1),
+        repeatDays = optInt("repeatDays", 0),
+        repeatUntil = nullableString("repeatUntil"),
+        seriesId = nullableString("seriesId")
     )
 
     private fun HabitEntity.toJson() = JSONObject()

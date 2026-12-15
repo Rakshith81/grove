@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -33,12 +35,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.money.MoneyViewModel
 import com.rakshith.mypersonalos.ui.tasks.TaskViewModel
 import com.rakshith.mypersonalos.ui.tasks.data.AiChatMessageEntity
@@ -65,6 +68,10 @@ fun AiAssistantScreen(
     var draft by remember { mutableStateOf("") }
     var voiceError by remember { mutableStateOf<String?>(null) }
     val messages by viewModel.messages.collectAsState(initial = emptyList())
+    val listState = rememberLazyListState()
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+    }
     val speechLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
         if (!spoken.isNullOrBlank()) { draft = spoken; voiceError = null }
@@ -97,19 +104,38 @@ fun AiAssistantScreen(
             )
         },
         bottomBar = {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
-                voiceError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp)) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedTextField(
-                        value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
-                        placeholder = { Text("Ask or give a command…") }, shape = RoundedCornerShape(24.dp),
-                        maxLines = 4, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .imePadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+            ) {
+                voiceError?.let {
+                    Text(
+                        it,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    GroveTextField(
+                        value = draft,
+                        onValueChange = { draft = it; if (voiceError != null) voiceError = null },
+                        label = null,
+                        modifier = Modifier.weight(1f),
+                        placeholder = "Ask or give a command…",
+                        shape = RoundedCornerShape(22.dp),
+                        singleLine = false,
+                        minLines = 1,
+                        maxLines = 4,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                         keyboardActions = KeyboardActions(onSend = { send() })
                     )
                     IconButton(onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }) {
                         Icon(Icons.Default.Mic, contentDescription = "Speak")
                     }
-                    IconButton(onClick = { send() }, enabled = draft.isNotBlank()) {
+                    IconButton(onClick = { send() }, enabled = draft.isNotBlank() && !viewModel.isBusy) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send", tint = accent)
                     }
                 }
@@ -133,9 +159,12 @@ fun AiAssistantScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item { AssistChip(onClick = { send("show my money summary") }, label = { Text("Money summary") }) }
+                        item { AssistChip(onClick = { send("how am I doing this month") }, label = { Text("Month reading") }) }
                         item { AssistChip(onClick = { send("what are my tasks today") }, label = { Text("Today’s tasks") }) }
                         item { AssistChip(onClick = { draft = "add task " }, label = { Text("Add a task") }) }
-                        item { AssistChip(onClick = { draft = "correct: " }, label = { Text("English check") }) }
+                        item { AssistChip(onClick = { draft = "polish: " }, label = { Text("Polish") }) }
+                        item { AssistChip(onClick = { draft = "formal: " }, label = { Text("Formal") }) }
+                        item { AssistChip(onClick = { draft = "shorten: " }, label = { Text("Shorten") }) }
                     }
                 }
             }
@@ -145,8 +174,9 @@ fun AiAssistantScreen(
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
             }
             LazyColumn(
+                state = listState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(messages, key = { it.id }) { message -> MessageBubble(message) }

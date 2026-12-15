@@ -20,6 +20,12 @@ interface TaskDao {
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getTask(id: String): TaskEntity?
 
+    @Query("SELECT * FROM tasks WHERE seriesId = :seriesId ORDER BY scheduledDate ASC")
+    suspend fun tasksInSeries(seriesId: String): List<TaskEntity>
+
+    @Query("SELECT scheduledDate FROM tasks WHERE seriesId = :seriesId")
+    suspend fun datesInSeries(seriesId: String): List<String>
+
     @Query("SELECT * FROM tasks WHERE reminderEnabled = 1 AND isCompleted = 0")
     suspend fun getActiveReminderTasks(): List<TaskEntity>
 

@@ -10,26 +10,33 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Edit
@@ -60,11 +67,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -73,6 +77,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -85,11 +90,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.rakshith.mypersonalos.ui.common.EmptyState
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.SectionHeader
 import com.rakshith.mypersonalos.ui.common.TagPill
 import com.rakshith.mypersonalos.ui.common.epochToUtcDateMillis
@@ -102,6 +109,7 @@ import com.rakshith.mypersonalos.ui.theme.LocalAppDarkTheme
 import com.rakshith.mypersonalos.ui.theme.expenseColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -119,6 +127,7 @@ private data class TaskDraft(
     val priority: Priority,
     val date: String,
     val time: String,
+    val recurrence: TaskRecurrence = TaskRecurrence(),
     val existing: Task? = null
 )
 
@@ -174,9 +183,15 @@ fun TaskManagerScreen(
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         pendingReminderTask?.let { draft ->
             if (draft.existing == null) {
-                viewModel.addTask(draft.title, draft.description, draft.priority, draft.date, draft.time, reminderEnabled = granted)
+                viewModel.addTask(
+                    draft.title, draft.description, draft.priority, draft.date, draft.time,
+                    reminderEnabled = granted, recurrence = draft.recurrence
+                )
             } else {
-                viewModel.updateTask(draft.existing, draft.title, draft.description, draft.priority, draft.date, draft.time, reminderEnabled = granted)
+                viewModel.updateTask(
+                    draft.existing, draft.title, draft.description, draft.priority, draft.date, draft.time,
+                    reminderEnabled = granted, recurrence = draft.recurrence
+                )
             }
             selectedDate = runCatching { LocalDate.parse(draft.date) }.getOrDefault(selectedDate)
             tab = 0
@@ -251,18 +266,46 @@ fun TaskManagerScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            PrimaryTabRow(
-                selectedTabIndex = tab,
-                containerColor = MaterialTheme.colorScheme.background
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 listOf("To-do", "Calendar", "Reminders", "Habits", "Notes").forEachIndexed { index, title ->
-                    Tab(
-                        selected = tab == index,
-                        onClick = { pageScope.launch { pagerState.animateScrollToPage(index) } },
-                        text = { Text(title) }
-                    )
+                    val selected = tab == index
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable { pageScope.launch { pagerState.animateScrollToPage(index) } }
+                            .padding(top = 10.dp, bottom = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Clip
+                        )
+                        Box(
+                            Modifier
+                                .width(24.dp)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+                                )
+                        )
+                    }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 when (page) {
                     0 -> TodoPage(
@@ -337,21 +380,26 @@ fun TaskManagerScreen(
             initialDate = selectedDateText,
             initialTask = editingTask,
             onDismiss = { showAddDialog = false; editingTask = null },
-            onAdd = { title, description, priority, date, time ->
-                val existing = editingTask
-                val draft = TaskDraft(title, description, priority, date, time, existing)
-                val needsPermission = time.isNotBlank() && Build.VERSION.SDK_INT >= 33 &&
+            onAdd = { draft ->
+                val existing = draft.existing
+                val needsPermission = draft.time.isNotBlank() && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
                 if (needsPermission) {
                     pendingReminderTask = draft
                     notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     if (existing == null) {
-                        viewModel.addTask(title, description, priority, date, time, reminderEnabled = time.isNotBlank())
+                        viewModel.addTask(
+                            draft.title, draft.description, draft.priority, draft.date, draft.time,
+                            reminderEnabled = draft.time.isNotBlank(), recurrence = draft.recurrence
+                        )
                     } else {
-                        viewModel.updateTask(existing, title, description, priority, date, time, reminderEnabled = time.isNotBlank())
+                        viewModel.updateTask(
+                            existing, draft.title, draft.description, draft.priority, draft.date, draft.time,
+                            reminderEnabled = draft.time.isNotBlank(), recurrence = draft.recurrence
+                        )
                     }
-                    selectedDate = runCatching { LocalDate.parse(date) }.getOrDefault(selectedDate)
+                    selectedDate = runCatching { LocalDate.parse(draft.date) }.getOrDefault(selectedDate)
                     tab = 0
                     showAddDialog = false
                     editingTask = null
@@ -375,15 +423,41 @@ fun TaskManagerScreen(
     }
 
     taskToDelete?.let { task ->
-        AlertDialog(
-            onDismissRequest = { taskToDelete = null },
-            title = { Text("Delete this task?") },
-            text = { Text(task.title) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.deleteTask(task.id); taskToDelete = null }) { Text("Delete") }
-            },
-            dismissButton = { TextButton(onClick = { taskToDelete = null }) { Text("Cancel") } }
-        )
+        if (task.seriesId != null) {
+            AlertDialog(
+                onDismissRequest = { taskToDelete = null },
+                title = { Text("Delete repeating task?") },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(task.title)
+                        Text(
+                            "Choose whether this one date leaves the schedule or the whole series stops here.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = { viewModel.deleteTask(task); taskToDelete = null },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("This task only") }
+                        OutlinedButton(
+                            onClick = { viewModel.deleteTask(task, futureOnly = true); taskToDelete = null },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("This and all future repeats") }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { taskToDelete = null }) { Text("Cancel") } }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { taskToDelete = null },
+                title = { Text("Delete this task?") },
+                text = { Text(task.title) },
+                confirmButton = {
+                    TextButton(onClick = { viewModel.deleteTask(task); taskToDelete = null }) { Text("Delete") }
+                },
+                dismissButton = { TextButton(onClick = { taskToDelete = null }) { Text("Cancel") } }
+            )
+        }
     }
 
     habitToDelete?.let { habit ->
@@ -501,13 +575,19 @@ private fun TodoPage(
             }
         }
         item {
-            OutlinedTextField(
+            GroveTextField(
                 value = query,
                 onValueChange = { query = it },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Search this day") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                label = "Search",
+                placeholder = "Search this day",
+                leadingIcon = Icons.Default.Search,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                } else null
             )
         }
         item {
@@ -805,13 +885,19 @@ private fun NotesPage(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            OutlinedTextField(
+            GroveTextField(
                 value = query,
                 onValueChange = { query = it },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Search notes") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                label = "Search",
+                placeholder = "Search notes",
+                leadingIcon = Icons.Default.Search,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                } else null
             )
         }
         if (notes.isEmpty()) {
@@ -1001,6 +1087,7 @@ private fun MonthCalendar(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TaskRow(
     task: Task,
@@ -1038,9 +1125,10 @@ private fun TaskRow(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
                     if (task.scheduledMinute != null) {
                         TagPill(
@@ -1063,6 +1151,13 @@ private fun TaskRow(
                         task.priority.name.lowercase().replaceFirstChar { it.uppercase() },
                         priorityColor
                     )
+                    task.recurrence.shortLabel()?.let { label ->
+                        TagPill(
+                            label,
+                            if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.tertiary
+                        )
+                    }
                     if (task.reminderEnabled) {
                         Icon(
                             Icons.Default.NotificationsActive,
@@ -1287,7 +1382,14 @@ private fun AddSingleFieldDialog(title: String, fieldLabel: String, onDismiss: (
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { OutlinedTextField(value, { value = it }, label = { Text(fieldLabel) }, singleLine = true) },
+        text = {
+            GroveTextField(
+                value = value,
+                onValueChange = { value = it },
+                label = fieldLabel,
+                singleLine = true
+            )
+        },
         confirmButton = { Button(enabled = value.isNotBlank(), onClick = { onSave(value) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
@@ -1301,9 +1403,27 @@ private fun AddNoteDialog(initialNote: TaskNote? = null, onDismiss: () -> Unit, 
         onDismissRequest = onDismiss,
         title = { Text(if (initialNote == null) "New note" else "Edit note") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true)
-                OutlinedTextField(body, { body = it }, label = { Text("Note") }, minLines = 4)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                GroveTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = "Title",
+                    singleLine = true
+                )
+                GroveTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    label = "Note",
+                    singleLine = false,
+                    minLines = 4,
+                    maxLines = 10
+                )
             }
         },
         confirmButton = {
@@ -1316,13 +1436,13 @@ private fun AddNoteDialog(initialNote: TaskNote? = null, onDismiss: () -> Unit, 
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun AddTaskDialog(
     initialDate: String,
     initialTask: Task? = null,
     onDismiss: () -> Unit,
-    onAdd: (String, String, Priority, String, String) -> Unit
+    onAdd: (TaskDraft) -> Unit
 ) {
     var title by remember(initialTask?.id) { mutableStateOf(initialTask?.title.orEmpty()) }
     var description by remember(initialTask?.id) { mutableStateOf(initialTask?.description.orEmpty()) }
@@ -1333,36 +1453,82 @@ private fun AddTaskDialog(
             initialTask?.scheduledMinute?.let { String.format(Locale.ROOT, "%02d:%02d", it / 60, it % 60) }.orEmpty()
         )
     }
+    var repeatKind by remember(initialTask?.id) {
+        mutableStateOf(initialTask?.recurrence?.kind ?: RepeatKind.NONE)
+    }
+    var repeatInterval by remember(initialTask?.id) {
+        mutableStateOf((initialTask?.recurrence?.interval ?: 1).toString())
+    }
+    var repeatDays by remember(initialTask?.id) {
+        mutableStateOf(initialTask?.recurrence?.days ?: emptySet<DayOfWeek>())
+    }
+    var repeatUntil by remember(initialTask?.id) {
+        mutableStateOf(initialTask?.recurrence?.until?.toString())
+    }
     var showDatePicker by remember { mutableStateOf(false) }
-    val dateState = rememberDatePickerState(
-        initialSelectedDateMillis = runCatching {
-            LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        }.getOrNull()
-    )
+    var showRepeatUntilPicker by remember { mutableStateOf(false) }
+    val dateState = key(date) {
+        rememberDatePickerState(
+            initialSelectedDateMillis = runCatching {
+                LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrNull()
+        )
+    }
+    val untilDateState = key(repeatUntil ?: date) {
+        rememberDatePickerState(
+            initialSelectedDateMillis = runCatching {
+                LocalDate.parse(repeatUntil ?: date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+            }.getOrNull()
+        )
+    }
     val dateValid = runCatching { LocalDate.parse(date) }.isSuccess
+    val parsedDate = runCatching { LocalDate.parse(date) }.getOrNull()
+    val parsedUntil = repeatUntil?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val repeatUntilValid = repeatUntil == null ||
+        (parsedUntil != null && parsedDate != null && !parsedUntil.isBefore(parsedDate))
     val timeValid = time.isBlank() || Regex("^(?:[01]\\d|2[0-3]):[0-5]\\d$").matches(time)
     val today = LocalDate.now()
+    val intervalValue = repeatInterval.toIntOrNull()?.coerceIn(1, 99)
+    val intervalUnit = when (repeatKind) {
+        RepeatKind.DAILY -> "days"
+        RepeatKind.WEEKLY -> "weeks"
+        RepeatKind.MONTHLY -> "months"
+        RepeatKind.YEARLY -> "years"
+        else -> null
+    }
+    fun buildRecurrence() = TaskRecurrence(
+        kind = repeatKind,
+        interval = intervalValue ?: 1,
+        days = if (repeatKind == RepeatKind.WEEKLY) repeatDays else emptySet(),
+        until = if (repeatKind == RepeatKind.NONE) null else parsedUntil
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (initialTask == null) "Add a task" else "Edit task") },
         text = {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                OutlinedTextField(
-                    title,
-                    { title = it },
-                    label = { Text("What needs doing?") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 580.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                GroveTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    label = "What needs doing?",
+                    singleLine = true
                 )
-                OutlinedTextField(
-                    description,
-                    { description = it },
-                    label = { Text("Notes (optional)") },
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 2
+                GroveTextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    label = "Notes (optional)",
+                    singleLine = false,
+                    minLines = 2,
+                    maxLines = 4
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = date == today.toString(),
                         onClick = { date = today.toString() },
@@ -1382,20 +1548,13 @@ private fun AddTaskDialog(
                         )
                     }
                 }
-                OutlinedTextField(
-                    time,
-                    { time = it },
-                    label = { Text("Time (HH:mm, optional)") },
-                    placeholder = { Text("09:30") },
-                    singleLine = true,
+                GroveTextField(
+                    value = time,
+                    onValueChange = { time = it },
+                    label = "Time (HH:mm, optional)",
+                    placeholder = "09:30",
                     isError = !timeValid,
-                    supportingText = { if (!timeValid) Text("Use 24-hour time, for example 09:30") },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Text(
-                    "A timed task can send an Android notification. Delivery may be adjusted to save battery.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    supportingText = if (!timeValid) "Use 24-hour time, for example 09:30" else null
                 )
                 Text("Priority", style = MaterialTheme.typography.labelMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1407,12 +1566,127 @@ private fun AddTaskDialog(
                         )
                     }
                 }
+
+                HorizontalDivider()
+                Text("Repeat", style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        RepeatKind.NONE to "Once",
+                        RepeatKind.DAILY to "Daily",
+                        RepeatKind.WEEKDAYS to "Weekdays",
+                        RepeatKind.WEEKLY to "Weekly",
+                        RepeatKind.MONTHLY to "Monthly",
+                        RepeatKind.YEARLY to "Yearly"
+                    ).forEach { (kind, label) ->
+                        FilterChip(
+                            selected = repeatKind == kind,
+                            onClick = {
+                                repeatKind = kind
+                                if (kind == RepeatKind.WEEKLY && repeatDays.isEmpty()) {
+                                    parsedDate?.let { repeatDays = setOf(it.dayOfWeek) }
+                                }
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+
+                if (repeatKind != RepeatKind.NONE) {
+                    if (intervalUnit != null) {
+                        GroveTextField(
+                            value = repeatInterval,
+                            onValueChange = { raw ->
+                                repeatInterval = raw.filter { it.isDigit() }.take(2)
+                            },
+                            label = "Repeat every",
+                            supportingText = "Number of $intervalUnit between repeats, 1 to 99.",
+                            isError = intervalValue == null,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                        )
+                    }
+                    if (repeatKind == RepeatKind.WEEKLY) {
+                        Text("On these days", style = MaterialTheme.typography.labelMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            DayOfWeek.values().forEach { day ->
+                                val chosen = day in repeatDays
+                                FilterChip(
+                                    selected = chosen,
+                                    onClick = {
+                                        repeatDays = if (chosen) {
+                                            if (repeatDays.size <= 1) repeatDays else repeatDays - day
+                                        } else {
+                                            repeatDays + day
+                                        }
+                                    },
+                                    label = {
+                                        Text(day.getDisplayName(TextStyle.SHORT, Locale.getDefault()))
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(onClick = { showRepeatUntilPicker = true }) {
+                            Icon(Icons.Default.CalendarMonth, contentDescription = null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                parsedUntil?.let {
+                                    "Until " + it.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+                                } ?: "No end date"
+                            )
+                        }
+                        if (repeatUntil != null) {
+                            TextButton(onClick = { repeatUntil = null }) { Text("Clear") }
+                        }
+                    }
+                    if (!repeatUntilValid) {
+                        Text(
+                            "The end date cannot be before the task date.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    parsedDate?.let { start ->
+                        Text(
+                            if (repeatUntilValid) buildRecurrence().summary(start)
+                            else "Choose a valid end date to see the repeat summary.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (initialTask?.seriesId != null) {
+                        Text(
+                            "Edits apply to this task and future repeats. Past entries stay as they were.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                Text(
+                    "A timed task can send an Android notification. Delivery may be adjusted to save battery.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         },
         confirmButton = {
             Button(
-                enabled = title.isNotBlank() && dateValid && timeValid,
-                onClick = { onAdd(title, description, priority, date, time) }
+                enabled = title.isNotBlank() && dateValid && timeValid && repeatUntilValid &&
+                    (repeatKind != RepeatKind.WEEKLY || repeatDays.isNotEmpty()) &&
+                    (intervalUnit == null || intervalValue != null),
+                onClick = {
+                    onAdd(TaskDraft(title, description, priority, date, time, buildRecurrence(), initialTask))
+                }
             ) { Text("Save task") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
@@ -1429,6 +1703,21 @@ private fun AddTaskDialog(
             },
             dismissButton = { TextButton(onClick = { showDatePicker = false }) { Text("Cancel") } }
         ) { DatePicker(state = dateState) }
+    }
+
+    if (showRepeatUntilPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showRepeatUntilPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    untilDateState.selectedDateMillis?.let {
+                        repeatUntil = LocalDate.ofEpochDay(it / 86_400_000L).toString()
+                    }
+                    showRepeatUntilPicker = false
+                }) { Text("Choose") }
+            },
+            dismissButton = { TextButton(onClick = { showRepeatUntilPicker = false }) { Text("Cancel") } }
+        ) { DatePicker(state = untilDateState) }
     }
 }
 

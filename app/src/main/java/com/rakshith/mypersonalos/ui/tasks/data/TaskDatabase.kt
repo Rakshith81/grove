@@ -21,7 +21,7 @@ import com.rakshith.mypersonalos.ui.health.data.WorkoutExerciseEntity
         WorkoutExerciseEntity::class,
         DietMealEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class TaskDatabase : RoomDatabase() {
@@ -70,6 +70,19 @@ abstract class TaskDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_diet_meals_sortOrder ON diet_meals(sortOrder)")
             }
         }
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatKind TEXT NOT NULL DEFAULT 'NONE'")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatInterval INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatDays INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN repeatUntil TEXT")
+                db.execSQL("ALTER TABLE tasks ADD COLUMN seriesId TEXT")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS index_tasks_seriesId_scheduledDate " +
+                        "ON tasks(seriesId, scheduledDate)"
+                )
+            }
+        }
         @Volatile private var instance: TaskDatabase? = null
 
         fun get(context: Context): TaskDatabase = instance ?: synchronized(this) {
@@ -77,7 +90,7 @@ abstract class TaskDatabase : RoomDatabase() {
                 context.applicationContext,
                 TaskDatabase::class.java,
                 "mypersonalos-tasks.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
         }
     }
 }

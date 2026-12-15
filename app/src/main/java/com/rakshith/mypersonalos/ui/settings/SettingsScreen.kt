@@ -51,7 +51,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,6 +74,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ThemeMode
 import com.rakshith.mypersonalos.backup.GroveBackup
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.SectionHeader
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +100,11 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty().ifBlank { "1.2.0" }
+    }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var backupFailed by remember { mutableStateOf(false) }
@@ -313,7 +318,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Grove 1.1 · offline by design",
+                        "Grove $versionName · offline by design",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -381,13 +386,11 @@ private fun ProfileCard(displayName: String, onDisplayNameChange: (String) -> Un
                 }
                 Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             }
-            OutlinedTextField(
+            GroveTextField(
                 value = draft,
                 onValueChange = { if (it.length <= 30) draft = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("Display name") },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                label = "Display name",
+                supportingText = if (changed) "Press the tick or Done to save." else null,
                 keyboardOptions = KeyboardOptions(
                     capitalization = KeyboardCapitalization.Words,
                     imeAction = ImeAction.Done

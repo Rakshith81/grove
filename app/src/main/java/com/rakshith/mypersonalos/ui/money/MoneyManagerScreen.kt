@@ -20,7 +20,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -28,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
@@ -53,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -75,12 +74,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ui.common.ChartBar
 import com.rakshith.mypersonalos.ui.common.EmptyState
+import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.GroupedBarChart
 import com.rakshith.mypersonalos.ui.common.SectionHeader
 import com.rakshith.mypersonalos.ui.common.TagPill
@@ -95,6 +94,7 @@ import com.rakshith.mypersonalos.ui.common.safePercent
 import com.rakshith.mypersonalos.ui.theme.expenseColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
+import com.rakshith.mypersonalos.ui.theme.skyColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.LocalDate
 import java.time.YearMonth
@@ -167,9 +167,9 @@ fun MoneyManagerScreen(
         floatingActionButton = {
             when (tab) {
                 0, 1 -> ExtendedFloatingActionButton(
-                    onClick = { openNewEntry(tab == 1 && entryIncome) },
+                    onClick = { openNewEntry(false) },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text(if (tab == 1 && entryIncome) "Add income" else "Add entry") }
+                    text = { Text("Add entry") }
                 )
                 2 -> ExtendedFloatingActionButton(
                     onClick = { budgetCategory = null; showBudgetDialog = true },
@@ -734,13 +734,19 @@ private fun MoneyActivity(
             }
         }
         item {
-            OutlinedTextField(
+            GroveTextField(
                 value = query,
                 onValueChange = { query = it },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                placeholder = { Text("Search ${monthTitle(viewModel.selectedMonth, short = true)} entries") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                label = "Search",
+                placeholder = "Search ${monthTitle(viewModel.selectedMonth, short = true)} entries",
+                leadingIcon = Icons.Default.Search,
+                trailingIcon = if (query.isNotEmpty()) {
+                    {
+                        IconButton(onClick = { query = "" }) {
+                            Icon(Icons.Default.Close, contentDescription = "Clear search")
+                        }
+                    }
+                } else null
             )
         }
         item {
@@ -1050,6 +1056,12 @@ private fun MoneyInsights(
         .map { epochToLocalDate(it.dateMillis) }
         .distinct()
         .size
+    val insights = buildSpendingInsights(
+        month = month,
+        transactions = viewModel.transactions,
+        budgetPaise = viewModel.monthBudgetPaise,
+        investedPaise = viewModel.monthInvestedPaise
+    )
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -1061,6 +1073,9 @@ private fun MoneyInsights(
                 SummaryTile("Income", viewModel.monthIncomePaise, incomeColor(), Modifier.weight(1f))
                 SummaryTile("Expense", viewModel.monthExpensePaise, expenseColor(), Modifier.weight(1f))
             }
+        }
+        if (insights.isNotEmpty()) {
+            item { InsightReadingCard(insights) }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -1159,6 +1174,67 @@ private fun MoneyInsights(
             }
         }
         item { Spacer(Modifier.height(72.dp)) }
+    }
+}
+
+@Composable
+private fun InsightReadingCard(insights: List<MoneyInsight>) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+        Column(
+            Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Icon(
+                        Icons.Default.Insights,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(9.dp).size(19.dp)
+                    )
+                }
+                Column(Modifier.padding(start = 11.dp).weight(1f)) {
+                    Text(
+                        "Reading your month",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Built from your entries · not financial advice",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            insights.take(4).forEach { insight ->
+                val tint = when (insight.tone) {
+                    InsightTone.WATCH -> warningColor()
+                    InsightTone.POSITIVE -> incomeColor()
+                    InsightTone.NEUTRAL -> skyColor()
+                }
+                Row(verticalAlignment = Alignment.Top) {
+                    Box(
+                        Modifier
+                            .padding(top = 6.dp)
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(tint)
+                    )
+                    Column(Modifier.padding(start = 10.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            insight.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            insight.detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

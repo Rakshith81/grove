@@ -26,6 +26,7 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val _allCheckIns = mutableStateListOf<HabitCheckInEntity>()
     private val _notes = mutableStateListOf<TaskNote>()
     private val checkInDate = MutableStateFlow(LocalDate.now().toString())
+    private var recurringChecked = false
     val tasks: List<Task> get() = _tasks
     val habits: List<Habit> get() = _habits
     val checkIns: List<HabitCheckInEntity> get() = _checkIns
@@ -46,9 +47,20 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                         scheduledMinute = row.scheduledMinute,
                         reminderEnabled = row.reminderEnabled,
                         isCompleted = row.isCompleted,
-                        completedAtMillis = row.completedAtMillis
+                        completedAtMillis = row.completedAtMillis,
+                        recurrence = taskRecurrence(
+                            row.repeatKind,
+                            row.repeatInterval,
+                            row.repeatDays,
+                            row.repeatUntil
+                        ),
+                        seriesId = row.seriesId
                     )
                 })
+                if (!recurringChecked) {
+                    recurringChecked = true
+                    ensureRecurringTasks(entries)
+                }
             }
         }
         viewModelScope.launch {
@@ -121,19 +133,20 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         return ((done.toDouble() / days) * 100).toInt()
     }
 
-    fun addTask(title: String, description: String, priority: Priority, date: String, time: String, reminderEnabled: Boolean = time.isNotBlank(), onSaved: (Boolean) -> Unit = {}) {
+    fun addTask(
+        title: String,
+        description: String,
+        priority: Priority,
+        date: String,
+        time: String,
+        reminderEnabled: Boolean = time.isNotBlank(),
+        recurrence: TaskRecurrence = TaskRecurrence(),
+        onSaved: (Boolean) -> Unit = {}
+    ) {
         if (title.isBlank()) { onSaved(false); return }
-        val minute = time.takeIf { it.isNotBlank() }?.let { value ->
-            runCatching {
-                val parts = value.split(":")
-                require(parts.size == 2)
-                val hour = parts[0].toInt()
-                val min = parts[1].toInt()
-                require(hour in 0..23 && min in 0..59)
-                hour * 60 + min
-            }.getOrNull()
-        }
+        val minute = parseMinute(time)
         val scheduledDate = runCatching { LocalDate.parse(date).toString() }.getOrDefault(LocalDate.now().toString())
+        val rule = recurrence.normalized()
         val task = TaskEntity(
             id = java.util.UUID.randomUUID().toString(),
             title = title.trim(),
@@ -141,12 +154,18 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
             priority = priority.name,
             scheduledDate = scheduledDate,
             scheduledMinute = minute,
-            reminderEnabled = reminderEnabled && minute != null
+            reminderEnabled = reminderEnabled && minute != null,
+            repeatKind = rule.kind.name,
+            repeatInterval = rule.interval,
+            repeatDays = rule.days.toWeekdayMask(),
+            repeatUntil = rule.until?.toString(),
+            seriesId = if (rule.repeats) java.util.UUID.randomUUID().toString() else null
         )
         viewModelScope.launch(Dispatchers.IO) {
             val success = runCatching {
                 dao.save(task)
                 TaskReminderScheduler.schedule(getApplication(), task)
+                if (task.seriesId != null) generateSeries(task)
                 TodayTasksWidgetProvider.updateAll(getApplication())
             }.isSuccess
             withContext(kotlinx.coroutines.Dispatchers.Main.immediate) { onSaved(success) }
@@ -163,24 +182,78 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateTask(task: Task, title: String, description: String, priority: Priority, date: String, time: String, reminderEnabled: Boolean) {
+    fun updateTask(
+        task: Task,
+        title: String,
+        description: String,
+        priority: Priority,
+        date: String,
+        time: String,
+        reminderEnabled: Boolean,
+        recurrence: TaskRecurrence = task.recurrence
+    ) {
         if (title.isBlank()) return
-        val minute = time.takeIf { it.isNotBlank() }?.let { value ->
-            runCatching {
-                val parts = value.split(":")
-                require(parts.size == 2)
-                val hour = parts[0].toInt()
-                val min = parts[1].toInt()
-                require(hour in 0..23 && min in 0..59)
-                hour * 60 + min
-            }.getOrNull()
-        }
+        val minute = parseMinute(time)
         val scheduledDate = runCatching { LocalDate.parse(date).toString() }.getOrDefault(LocalDate.now().toString())
-        val updated = TaskEntity(task.id, title.trim(), description.trim(), priority.name, scheduledDate, minute, reminderEnabled && minute != null, task.isCompleted, task.completedAtMillis)
+        val rule = recurrence.normalized()
+        val seriesId = when {
+            !rule.repeats -> null
+            task.seriesId != null -> task.seriesId
+            else -> java.util.UUID.randomUUID().toString()
+        }
+        val updated = TaskEntity(
+            id = task.id,
+            title = title.trim(),
+            description = description.trim(),
+            priority = priority.name,
+            scheduledDate = scheduledDate,
+            scheduledMinute = minute,
+            reminderEnabled = reminderEnabled && minute != null,
+            isCompleted = task.isCompleted,
+            completedAtMillis = task.completedAtMillis,
+            repeatKind = rule.kind.name,
+            repeatInterval = rule.interval,
+            repeatDays = rule.days.toWeekdayMask(),
+            repeatUntil = rule.until?.toString(),
+            seriesId = seriesId
+        )
         viewModelScope.launch(Dispatchers.IO) {
             TaskReminderScheduler.cancel(getApplication(), task.id)
+            task.seriesId?.let { oldSeries ->
+                val siblings = dao.tasksInSeries(oldSeries)
+                val rebuildFrom = minOf(task.scheduledDate, scheduledDate)
+                // Future occurrences are rebuilt from the edited task. Past
+                // entries stay exactly as they were.
+                siblings
+                    .filter { it.id != task.id && it.scheduledDate >= rebuildFrom && !it.isCompleted }
+                    .forEach { row ->
+                        TaskReminderScheduler.cancel(getApplication(), row.id)
+                        dao.delete(row.id)
+                    }
+                siblings
+                    .filter { it.id != task.id && (it.isCompleted || it.scheduledDate < rebuildFrom) }
+                    .forEach { row ->
+                        dao.save(
+                            if (seriesId == null) {
+                                row.copy(repeatKind = "NONE", repeatInterval = 1, repeatDays = 0, repeatUntil = null, seriesId = null)
+                            } else {
+                                row.copy(
+                                    repeatKind = rule.kind.name,
+                                    repeatInterval = rule.interval,
+                                    repeatDays = rule.days.toWeekdayMask(),
+                                    repeatUntil = rule.until?.toString(),
+                                    seriesId = seriesId
+                                )
+                            }
+                        )
+                    }
+            }
             dao.save(updated)
-            TaskReminderScheduler.schedule(getApplication(), updated)
+            if (seriesId != null) {
+                generateSeries(updated)
+            } else {
+                TaskReminderScheduler.schedule(getApplication(), updated)
+            }
             TodayTasksWidgetProvider.updateAll(getApplication())
         }
     }
@@ -194,10 +267,39 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun deleteTask(taskId: String) {
+    /**
+     * Delete one occurrence, or [futureOnly] to stop the series from this date
+     * onward. Earlier entries stay in history and simply lose the repeat rule.
+     */
+    fun deleteTask(task: Task, futureOnly: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
-            dao.delete(taskId)
-            TaskReminderScheduler.cancel(getApplication(), taskId)
+            if (futureOnly && task.seriesId != null) {
+                val seriesRows = dao.tasksInSeries(task.seriesId)
+                seriesRows
+                    .filter { it.scheduledDate >= task.scheduledDate }
+                    .forEach { row ->
+                        TaskReminderScheduler.cancel(getApplication(), row.id)
+                        dao.delete(row.id)
+                    }
+                // Earlier occurrences stay in history, but no longer carry a
+                // rule that would recreate the series on the next app start.
+                seriesRows
+                    .filter { it.scheduledDate < task.scheduledDate }
+                    .forEach { row ->
+                        dao.save(
+                            row.copy(
+                                repeatKind = "NONE",
+                                repeatInterval = 1,
+                                repeatDays = 0,
+                                repeatUntil = null,
+                                seriesId = null
+                            )
+                        )
+                    }
+            } else {
+                TaskReminderScheduler.cancel(getApplication(), task.id)
+                dao.delete(task.id)
+            }
             TodayTasksWidgetProvider.updateAll(getApplication())
         }
     }
@@ -251,5 +353,100 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun Task.toEntity() = TaskEntity(id, title, description, priority.name, scheduledDate, scheduledMinute, reminderEnabled, isCompleted, completedAtMillis)
+    private fun parseMinute(time: String): Int? =
+        time.takeIf { it.isNotBlank() }?.let { value ->
+            runCatching {
+                val parts = value.split(":")
+                require(parts.size == 2)
+                val hour = parts[0].toInt()
+                val minute = parts[1].toInt()
+                require(hour in 0..23 && minute in 0..59)
+                hour * 60 + minute
+            }.getOrNull()
+        }
+
+    /**
+     * Fill the next [LOOKAHEAD_DAYS] of a series. Existing dates are skipped,
+     * so this is safe to call on every app start. Only today and later are
+     * generated; historical occurrences are never invented.
+     */
+    private suspend fun generateSeries(series: TaskEntity) {
+        val seriesId = series.seriesId ?: return
+        val rule = taskRecurrence(
+            series.repeatKind,
+            series.repeatInterval,
+            series.repeatDays,
+            series.repeatUntil
+        )
+        if (!rule.repeats) return
+        val start = runCatching { LocalDate.parse(series.scheduledDate) }.getOrNull() ?: return
+        val today = LocalDate.now()
+        val existing = dao.datesInSeries(seriesId).toSet()
+        val lastScheduled = existing.maxOrNull()
+        // Only extend forward. A gap the user created by deleting one future
+        // occurrence is not silently refilled.
+        val from = when {
+            lastScheduled == null -> today
+            lastScheduled >= today.toString() -> LocalDate.parse(lastScheduled).plusDays(1)
+            else -> today
+        }
+        val horizon = when (rule.kind) {
+            RepeatKind.DAILY, RepeatKind.WEEKDAYS, RepeatKind.WEEKLY -> today.plusDays(LOOKAHEAD_DAYS)
+            RepeatKind.MONTHLY -> today.plusMonths(14)
+            RepeatKind.YEARLY -> today.plusYears(3)
+            RepeatKind.NONE -> today
+        }
+        val dates = recurrenceDates(start, rule, horizon)
+            .filter { !it.isBefore(from) }
+        if (dates.isEmpty()) return
+        val copies = dates
+            .map { it.toString() }
+            .filterNot { it in existing }
+            .map { date ->
+                series.copy(
+                    id = java.util.UUID.randomUUID().toString(),
+                    scheduledDate = date,
+                    isCompleted = false,
+                    completedAtMillis = null
+                )
+            }
+        if (copies.isNotEmpty()) {
+            dao.saveTasks(copies)
+            copies.filter { it.reminderEnabled }.forEach {
+                TaskReminderScheduler.schedule(getApplication(), it)
+            }
+        }
+    }
+
+    private suspend fun ensureRecurringTasks(entries: List<TaskEntity>) {
+        entries
+            .filter { it.seriesId != null && RepeatKind.from(it.repeatKind) != RepeatKind.NONE }
+            .groupBy { it.seriesId!! }
+            .values
+            .forEach { rows ->
+                rows.minByOrNull { it.scheduledDate }?.let { generateSeries(it) }
+            }
+    }
+
+    private fun Task.toEntity() = TaskEntity(
+        id = id,
+        title = title,
+        description = description,
+        priority = priority.name,
+        scheduledDate = scheduledDate,
+        scheduledMinute = scheduledMinute,
+        reminderEnabled = reminderEnabled,
+        isCompleted = isCompleted,
+        completedAtMillis = completedAtMillis,
+        repeatKind = recurrence.kind.name,
+        repeatInterval = recurrence.interval,
+        repeatDays = recurrence.days.toWeekdayMask(),
+        repeatUntil = recurrence.until?.toString(),
+        seriesId = seriesId
+    )
+
+    private companion object {
+        /** Enough to fill the calendar ahead without turning a daily task into hundreds of rows. */
+        const val LOOKAHEAD_DAYS = 42L
+    }
 }
