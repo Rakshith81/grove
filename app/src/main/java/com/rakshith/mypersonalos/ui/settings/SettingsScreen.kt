@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.Check
@@ -103,7 +104,7 @@ fun SettingsScreen(
     val versionName = remember {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull().orEmpty().ifBlank { "1.2.0" }
+        }.getOrNull().orEmpty().ifBlank { "1.3.0" }
     }
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
@@ -216,7 +217,7 @@ fun SettingsScreen(
                     status = backupStatus,
                     failed = backupFailed,
                     onExport = {
-                        exportLauncher.launch("grove-backup-${LocalDate.now()}.json")
+                        exportLauncher.launch("aranya-backup-${LocalDate.now()}.json")
                     },
                     onRestore = {
                         restoreLauncher.launch(
@@ -257,6 +258,13 @@ fun SettingsScreen(
             }
             item {
                 SettingsCard(
+                    icon = Icons.Default.AutoStories,
+                    title = "Read & Listen",
+                    body = "News and podcast feeds you choose are fetched directly from publishers over HTTPS. Headlines are cached on this phone, articles open in your browser, and recommendations are ranked locally. No account, no analytics and no tracking."
+                )
+            }
+            item {
+                SettingsCard(
                     icon = Icons.Default.Lock,
                     title = "Protection",
                     body = "Android app backup is disabled. This build does not add a separate biometric lock or database encryption layer, so protecting your phone lock still matters."
@@ -266,7 +274,7 @@ fun SettingsScreen(
                 SettingsCard(
                     icon = Icons.Default.Widgets,
                     title = "Add home-screen widgets",
-                    body = "Long-press your home screen, choose Widgets, find Grove, then add Grove · Today or Grove · Money."
+                    body = "Long-press your home screen, choose Widgets, find Aranya, then add Aranya · Today, Aranya · Money or Aranya · Read & Listen."
                 )
             }
 
@@ -289,13 +297,13 @@ fun SettingsScreen(
                         }
                         Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
-                                "Private local build",
+                                "Private by design",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                "Your records stay in private Room databases inside this app. Nothing is uploaded, and finance data is never sent to any AI service.",
+                                "Your finance, task and fitness records stay in private Room databases inside this app and are never uploaded. Read & Listen only fetches the public feeds you follow; finance data never touches any network or AI service.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .8f)
                             )
@@ -318,7 +326,7 @@ fun SettingsScreen(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Grove $versionName · offline by design",
+                        "Aranya $versionName · offline by design",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

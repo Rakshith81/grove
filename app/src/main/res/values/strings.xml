@@ -1,7 +1,9 @@
 <resources>
-    <string name="app_name">Grove</string>
-    <string name="widget_today_tasks_name">Grove · Today</string>
-    <string name="widget_today_tasks_description">Today’s tasks and quick completion</string>
-    <string name="widget_monthly_money_name">Grove · Money</string>
-    <string name="widget_monthly_money_description">This month’s manually tracked money totals</string>
+    <string name="app_name">Aranya</string>
+    <string name="widget_today_tasks_name">Aranya · Today</string>
+    <string name="widget_today_tasks_description">Today’s tasks with one-tap complete, quick add and overdue reminders</string>
+    <string name="widget_monthly_money_name">Aranya · Money</string>
+    <string name="widget_monthly_money_description">Private daily quick-add for expenses. No amounts are shown on the home screen</string>
+    <string name="widget_reading_name">Aranya · Read &amp; Listen</string>
+    <string name="widget_reading_description">Today’s top story and podcast from the feeds you follow</string>
 </resources>

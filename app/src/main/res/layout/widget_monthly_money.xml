@@ -5,51 +5,56 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_money_background"
     android:orientation="vertical"
-    android:padding="18dp">
+    android:paddingStart="16dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="14dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.1"
+            android:text="ARANYA · MONEY"
+            android:textColor="@color/widget_hero_sage"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_money_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="serif"
+            android:text="Money"
+            android:textColor="@color/widget_hero_text"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/widget_money_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Private · no amounts shown here"
+            android:textColor="@color/widget_hero_muted"
+            android:textSize="11sp" />
+    </LinearLayout>
 
     <TextView
-        android:id="@+id/widget_money_month"
+        android:id="@+id/widget_money_add_expense"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Monthly overview"
-        android:textColor="#FFFFFFFF"
-        android:textSize="17sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:text="Manually tracked · this phone"
-        android:textColor="#B3FFFFFF"
-        android:textSize="11sp" />
-
-    <TextView
-        android:id="@+id/widget_money_income"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
-        android:text="Income  ₹0"
-        android:textColor="#FF8CE8BD"
-        android:textSize="15sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/widget_money_expenses"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="Expenses  ₹0"
-        android:textColor="#FFFFB4A9"
-        android:textSize="15sp" />
-
-    <TextView
-        android:id="@+id/widget_money_net"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
-        android:text="Net  ₹0"
-        android:textColor="#FFFFFFFF"
-        android:textSize="16sp"
+        android:layout_height="36dp"
+        android:background="@drawable/widget_button_hero_background"
+        android:gravity="center"
+        android:text="+ Add expense"
+        android:textColor="@color/widget_hero_text"
+        android:textSize="13sp"
         android:textStyle="bold" />
 </LinearLayout>

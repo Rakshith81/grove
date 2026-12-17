@@ -21,9 +21,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.AlertDialog
@@ -40,10 +42,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.BackHandler
 import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import com.rakshith.mypersonalos.ui.theme.expenseColor
@@ -69,10 +70,20 @@ import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.LocalDate
 
+enum class HealthSection { WORKOUT, DIET }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HealthScreen(viewModel: HealthViewModel) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+fun HealthScreen(
+    viewModel: HealthViewModel,
+    onOpenMenu: (() -> Unit)? = null
+) {
+    var sectionName by rememberSaveable { mutableStateOf(HealthSection.WORKOUT.name) }
+    val section = runCatching { HealthSection.valueOf(sectionName) }.getOrDefault(HealthSection.WORKOUT)
+
+    BackHandler(enabled = section == HealthSection.DIET) {
+        sectionName = HealthSection.WORKOUT.name
+    }
 
     Scaffold(
         topBar = {
@@ -81,10 +92,36 @@ fun HealthScreen(viewModel: HealthViewModel) {
                     Column {
                         Text("Fitness & Diet", fontWeight = FontWeight.SemiBold)
                         Text(
-                            "Workout checklist, protein plan and food budget",
+                            if (section == HealthSection.WORKOUT) "Workout checklist · protein plan"
+                            else "Protein plan and food budget",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                    }
+                },
+                navigationIcon = {
+                    when {
+                        section == HealthSection.DIET -> IconButton(
+                            onClick = { sectionName = HealthSection.WORKOUT.name }
+                        ) {
+                            Icon(Icons.Default.ChevronLeft, contentDescription = "Back to workout")
+                        }
+                        onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                        }
+                    }
+                },
+                actions = {
+                    if (section == HealthSection.WORKOUT) {
+                        TextButton(onClick = { sectionName = HealthSection.DIET.name }) {
+                            Icon(
+                                Icons.Default.Restaurant,
+                                contentDescription = null,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(Modifier.width(5.dp))
+                            Text("Diet plan")
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -95,28 +132,10 @@ fun HealthScreen(viewModel: HealthViewModel) {
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            PrimaryTabRow(
-                selectedTabIndex = tab,
-                containerColor = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ) {
-                Tab(
-                    selected = tab == 0,
-                    onClick = { tab = 0 },
-                    text = { Text("Workout") },
-                    icon = { Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-                Tab(
-                    selected = tab == 1,
-                    onClick = { tab = 1 },
-                    text = { Text("Diet") },
-                    icon = { Icon(Icons.Default.Restaurant, contentDescription = null, modifier = Modifier.size(18.dp)) }
-                )
-            }
-            when (tab) {
-                0 -> WorkoutTab(viewModel)
-                else -> DietTab(viewModel)
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when (section) {
+                HealthSection.WORKOUT -> WorkoutTab(viewModel)
+                HealthSection.DIET -> DietTab(viewModel)
             }
         }
     }

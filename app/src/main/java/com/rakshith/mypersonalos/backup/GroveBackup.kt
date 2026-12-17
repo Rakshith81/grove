@@ -97,9 +97,9 @@ object GroveBackup {
 
     suspend fun restore(context: Context, json: String): Summary = withContext(Dispatchers.IO) {
         val root = JSONObject(json)
-        require(root.optString("format") == FORMAT) { "This is not a Grove backup file." }
+        require(root.optString("format") == FORMAT) { "This is not an Aranya backup file." }
         val version = root.optInt("version", 0)
-        require(version in 1..VERSION) { "This backup was made by a newer version of Grove." }
+        require(version in 1..VERSION) { "This backup was made by a newer version of Aranya." }
 
         val preferencesJson = root.optJSONObject("preferences")
         val money = root.optJSONObject("money") ?: JSONObject()

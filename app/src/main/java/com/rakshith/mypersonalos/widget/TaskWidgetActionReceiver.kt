@@ -15,17 +15,23 @@ class TaskWidgetActionReceiver : BroadcastReceiver() {
         val taskId = intent.getStringExtra(TodayTasksWidgetProvider.EXTRA_TASK_ID) ?: return
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching {
-                val dao = TaskDatabase.get(context).taskDao()
-                dao.getTask(taskId)?.let { task ->
-                    val completed = !task.isCompleted
-                    dao.setCompleted(taskId, completed, if (completed) System.currentTimeMillis() else null)
-                    if (completed) TaskReminderScheduler.cancel(context, taskId)
-                    else TaskReminderScheduler.schedule(context, task.copy(isCompleted = false, completedAtMillis = null))
+            try {
+                runCatching {
+                    val dao = TaskDatabase.get(context).taskDao()
+                    dao.getTask(taskId)?.let { task ->
+                        val completed = !task.isCompleted
+                        dao.setCompleted(taskId, completed, if (completed) System.currentTimeMillis() else null)
+                        if (completed) TaskReminderScheduler.cancel(context, taskId)
+                        else TaskReminderScheduler.schedule(
+                            context,
+                            task.copy(isCompleted = false, completedAtMillis = null)
+                        )
+                    }
                 }
+                runCatching { TodayTasksWidgetProvider.renderAll(context.applicationContext) }
+            } finally {
+                pendingResult.finish()
             }
-            TodayTasksWidgetProvider.updateAll(context)
-            pendingResult.finish()
         }
     }
 }

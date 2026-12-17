@@ -1,6 +1,7 @@
 package com.rakshith.mypersonalos
 
 import android.content.Context
+import com.rakshith.mypersonalos.ui.readlisten.data.ReadingDefaults
 
 enum class ThemeMode(val label: String) {
     SYSTEM("System"),
@@ -39,6 +40,17 @@ class AppPreferences(context: Context) {
         get() = prefs.getInt(KEY_PROTEIN_TARGET, 65)
         set(value) = prefs.edit().putInt(KEY_PROTEIN_TARGET, value.coerceIn(30, 150)).apply()
 
+    /** Topic keys followed by the local Read & Listen recommender. */
+    var readingTopics: Set<String>
+        get() = prefs.getStringSet(KEY_READING_TOPICS, ReadingDefaults.defaultTopics)?.toSet()
+            ?: ReadingDefaults.defaultTopics
+        set(value) = prefs.edit().putStringSet(KEY_READING_TOPICS, value).apply()
+
+    /** Prevents the curated starter pack reappearing after the user removes it. */
+    var readingSeeded: Boolean
+        get() = prefs.getBoolean(KEY_READING_SEEDED, false)
+        set(value) = prefs.edit().putBoolean(KEY_READING_SEEDED, value).apply()
+
     private companion object {
         const val FILE = "mypersonalos_preferences"
         const val KEY_THEME = "theme_mode"
@@ -46,5 +58,7 @@ class AppPreferences(context: Context) {
         const val KEY_HIDE_BALANCE = "hide_balance"
         const val KEY_FOOD_BUDGET = "food_budget_paise"
         const val KEY_PROTEIN_TARGET = "protein_target_grams"
+        const val KEY_READING_TOPICS = "reading_topics"
+        const val KEY_READING_SEEDED = "reading_seeded"
     }
 }

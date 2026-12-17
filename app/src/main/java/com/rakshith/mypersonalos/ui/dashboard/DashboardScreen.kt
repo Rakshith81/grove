@@ -23,10 +23,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -67,7 +70,15 @@ import com.rakshith.mypersonalos.ui.money.DailySpend
 import com.rakshith.mypersonalos.ui.money.Transaction
 import com.rakshith.mypersonalos.ui.tasks.Priority
 import com.rakshith.mypersonalos.ui.tasks.Task
+import com.rakshith.mypersonalos.ui.theme.ExpenseInkDark
+import com.rakshith.mypersonalos.ui.theme.HeroLine
+import com.rakshith.mypersonalos.ui.theme.HeroText
+import com.rakshith.mypersonalos.ui.theme.HeroTextMuted
+import com.rakshith.mypersonalos.ui.theme.IncomeInkDark
+import com.rakshith.mypersonalos.ui.theme.InvestmentInkDark
+import com.rakshith.mypersonalos.ui.theme.WarningInkDark
 import com.rakshith.mypersonalos.ui.theme.expenseColor
+import com.rakshith.mypersonalos.ui.theme.heroBrush
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
@@ -92,13 +103,18 @@ fun DashboardScreen(
     balanceHidden: Boolean,
     onToggleBalance: () -> Unit,
     onToggleTask: (Task) -> Unit,
+    onOpenMenu: () -> Unit,
     onNavigateToMoney: () -> Unit,
     onNavigateToTasks: () -> Unit,
     onNavigateToAssistant: () -> Unit,
+    onNavigateToReadListen: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onAddExpense: () -> Unit,
     onAddIncome: () -> Unit,
-    onAddTask: () -> Unit
+    onAddTask: () -> Unit,
+    briefStoryTitle: String? = null,
+    briefPodcastTitle: String? = null,
+    onNavigateToHabits: () -> Unit = onNavigateToTasks
 ) {
     val done = todayTasks.count { it.isCompleted }
     val total = todayTasks.size
@@ -113,7 +129,16 @@ fun DashboardScreen(
         item {
             DashboardHeader(
                 displayName = displayName,
+                onOpenMenu = onOpenMenu,
                 onOpenSettings = onNavigateToSettings
+            )
+        }
+
+        item {
+            ReadListenCard(
+                storyTitle = briefStoryTitle,
+                podcastTitle = briefPodcastTitle,
+                onClick = onNavigateToReadListen
             )
         }
 
@@ -248,7 +273,7 @@ fun DashboardScreen(
                                 }
                             }
                         }
-                        TextButton(onClick = onNavigateToTasks, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = onNavigateToHabits, modifier = Modifier.fillMaxWidth()) {
                             Text("Open habits")
                             Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
@@ -334,9 +359,16 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DashboardHeader(displayName: String, onOpenSettings: () -> Unit) {
+private fun DashboardHeader(
+    displayName: String,
+    onOpenMenu: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
     val hour = LocalTime.now().hour
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        IconButton(onClick = onOpenMenu) {
+            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 "${greetingForHour(hour)},",
@@ -385,11 +417,11 @@ private fun BalanceHero(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, HeroLine)
     ) {
         Column(
-            Modifier.padding(20.dp),
+            Modifier.background(heroBrush()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -397,46 +429,46 @@ private fun BalanceHero(
                     Text(
                         "NET BALANCE · THIS MONTH",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HeroTextMuted
                     )
                     Text(
                         "Money at a glance",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HeroTextMuted
                     )
                 }
                 IconButton(onClick = onToggleHidden) {
                     Icon(
                         if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = if (hidden) "Show balances" else "Hide balances",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        tint = HeroTextMuted
                     )
                 }
             }
             Text(
                 if (hidden) "₹ ••••••" else formatMoney(netPaise),
                 style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
+                color = HeroText,
+                fontWeight = FontWeight.Bold
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(26.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 HeroValue(
                     label = "Income",
                     value = if (hidden) "••••" else formatMoney(incomePaise),
                     icon = Icons.Default.TrendingUp,
-                    tint = incomeColor()
+                    tint = IncomeInkDark
                 )
                 HeroValue(
                     label = "Expenses",
                     value = if (hidden) "••••" else formatMoney(expensePaise),
                     icon = Icons.Default.TrendingDown,
-                    tint = expenseColor()
+                    tint = ExpenseInkDark
                 )
                 HeroValue(
                     label = "Invested",
                     value = if (hidden) "••••" else formatMoney(investedPaise),
                     icon = Icons.Default.AccountBalanceWallet,
-                    tint = investmentColor()
+                    tint = InvestmentInkDark
                 )
             }
             if (budgetPaise > 0L) {
@@ -446,19 +478,19 @@ private fun BalanceHero(
                         Text(
                             if (hidden) "Budget ••••" else "${formatMoney(budgetPaise - expensePaise)} budget left",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = HeroTextMuted
                         )
                         Text(
                             "${(progress * 100).toInt()}%",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = HeroText
                         )
                     }
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = if (progress >= 0.85f) warningColor() else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        color = if (progress >= 0.85f) WarningInkDark else HeroText,
+                        trackColor = HeroLine
                     )
                 }
             } else {
@@ -467,9 +499,12 @@ private fun BalanceHero(
                         "No budget set for this month",
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = HeroTextMuted
                     )
-                    TextButton(onClick = onOpenMoney) {
+                    TextButton(
+                        onClick = onOpenMoney,
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = HeroText)
+                    ) {
                         Text("Open money", fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -488,8 +523,82 @@ private fun HeroValue(
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
         Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = HeroTextMuted)
+            Text(value, style = MaterialTheme.typography.titleSmall, color = HeroText, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun ReadListenCard(
+    storyTitle: String?,
+    podcastTitle: String?,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, HeroLine)
+    ) {
+        Column(
+            Modifier.background(heroBrush()).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = CircleShape, color = HeroLine) {
+                    Icon(
+                        Icons.Default.AutoStories,
+                        contentDescription = null,
+                        modifier = Modifier.padding(8.dp).size(19.dp),
+                        tint = HeroText
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "READ & LISTEN",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HeroTextMuted,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "Today's brief",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HeroText,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = HeroTextMuted)
+            }
+            Text(
+                storyTitle ?: "Open your calm daily edition of English news and podcasts.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = HeroText,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = if (storyTitle != null) FontWeight.Medium else FontWeight.Normal
+            )
+            if (podcastTitle != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Headphones,
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = HeroTextMuted
+                    )
+                    Text(
+                        podcastTitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = HeroTextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
         }
     }
 }

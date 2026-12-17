@@ -12,9 +12,6 @@ interface FinanceDao {
     fun observeTransactions(): Flow<List<MoneyTransactionEntity>>
 
     @Query("SELECT * FROM money_transactions")
-    suspend fun getTransactionsForWidget(): List<MoneyTransactionEntity>
-
-    @Query("SELECT * FROM money_transactions")
     suspend fun getAllTransactions(): List<MoneyTransactionEntity>
 
     @Upsert

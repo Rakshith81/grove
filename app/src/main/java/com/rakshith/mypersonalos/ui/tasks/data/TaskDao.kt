@@ -14,8 +14,11 @@ interface TaskDao {
     @Query("SELECT * FROM tasks")
     suspend fun getAllTasks(): List<TaskEntity>
 
-    @Query("SELECT * FROM tasks WHERE scheduledDate = :date ORDER BY isCompleted ASC, scheduledMinute ASC, title COLLATE NOCASE ASC LIMIT 3")
-    suspend fun getTasksForWidget(date: String): List<TaskEntity>
+    @Query("SELECT * FROM tasks WHERE scheduledDate = :today ORDER BY isCompleted ASC, scheduledMinute ASC, title COLLATE NOCASE ASC")
+    suspend fun getTodayTasksForWidget(today: String): List<TaskEntity>
+
+    @Query("SELECT * FROM tasks WHERE scheduledDate < :today AND isCompleted = 0 ORDER BY scheduledDate ASC, scheduledMinute ASC, title COLLATE NOCASE ASC")
+    suspend fun getOverdueTasksForWidget(today: String): List<TaskEntity>
 
     @Query("SELECT * FROM tasks WHERE id = :id LIMIT 1")
     suspend fun getTask(id: String): TaskEntity?

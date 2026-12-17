@@ -5,42 +5,39 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -58,17 +55,26 @@ import com.rakshith.mypersonalos.ui.health.HealthViewModel
 import com.rakshith.mypersonalos.ui.money.MoneyManagerScreen
 import com.rakshith.mypersonalos.ui.money.MoneyQuickAdd
 import com.rakshith.mypersonalos.ui.money.MoneyViewModel
+import com.rakshith.mypersonalos.ui.readlisten.ReadListenScreen
+import com.rakshith.mypersonalos.ui.readlisten.ReadingRecommendations
+import com.rakshith.mypersonalos.ui.readlisten.data.ReadingDefaults
+import com.rakshith.mypersonalos.ui.readlisten.data.ReadingRepository
+import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
 import com.rakshith.mypersonalos.ui.settings.SettingsScreen
+import com.rakshith.mypersonalos.ui.shell.GroveDrawer
+import com.rakshith.mypersonalos.ui.shell.MiniPlayerBar
 import com.rakshith.mypersonalos.ui.tasks.Task
 import com.rakshith.mypersonalos.ui.tasks.TaskManagerScreen
+import com.rakshith.mypersonalos.ui.tasks.TaskSection
 import com.rakshith.mypersonalos.ui.tasks.TaskViewModel
 import com.rakshith.mypersonalos.ui.theme.GroveTheme
-import com.rakshith.mypersonalos.widget.MonthlyMoneyWidgetProvider
-import com.rakshith.mypersonalos.widget.TodayTasksWidgetProvider
+import com.rakshith.mypersonalos.widget.GroveWidgets
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 sealed class Screen(val route: String, val title: String, val icon: ImageVector) {
     data object Home : Screen("home", "Home", Icons.Default.Home)
+    data object ReadListen : Screen("readlisten", "Read & Listen", Icons.Default.AutoStories)
     data object Money : Screen("money", "Money", Icons.Default.AccountBalanceWallet)
     data object Tasks : Screen("tasks", "Tasks", Icons.Default.Checklist)
     data object Fitness : Screen("fitness", "Fitness", Icons.Default.FitnessCenter)
@@ -85,6 +91,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         preferences = AppPreferences(this)
         requestedRoute = intent.getStringExtra(EXTRA_NAVIGATION_ROUTE)
+        PlaybackManager.initialize(applicationContext)
+        GroveWidgets.start(applicationContext)
         enableEdgeToEdge()
         setContent {
             var themeMode by remember { mutableStateOf(preferences.themeMode) }
@@ -105,42 +113,93 @@ class MainActivity : ComponentActivity() {
 
             GroveTheme(darkTheme = darkTheme) {
                 val navController = rememberNavController()
+                val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+                val scope = rememberCoroutineScope()
                 val moneyViewModel: MoneyViewModel = viewModel()
                 val taskViewModel: TaskViewModel = viewModel()
                 val healthViewModel: HealthViewModel = viewModel()
                 val assistantViewModel: AiAssistantViewModel = viewModel()
-                val bottomItems = remember {
-                    listOf(Screen.Home, Screen.Money, Screen.Tasks, Screen.Fitness, Screen.Assistant)
+                val readingRepository = remember { ReadingRepository(this@MainActivity) }
+                val readingItems by readingRepository.observeItems().collectAsState(initial = emptyList())
+                val brief = remember(readingItems) {
+                    ReadingRecommendations.dailyBrief(readingItems, ReadingDefaults.defaultTopics)
                 }
+                val playback by PlaybackManager.state.collectAsState()
+                val versionName = remember {
+                    runCatching {
+                        this@MainActivity.packageManager
+                            .getPackageInfo(this@MainActivity.packageName, 0).versionName
+                    }.getOrNull().orEmpty().ifBlank { "1.3.0" }
+                }
+
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                var requestedTaskTab by remember { mutableIntStateOf(0) }
-                var taskTabRequestId by remember { mutableIntStateOf(0) }
+                var requestedTaskSection by remember { mutableStateOf(TaskSection.TODAY) }
+                var taskSectionRequestId by remember { mutableIntStateOf(0) }
                 var moneyQuickAdd by remember { mutableStateOf<MoneyQuickAdd?>(null) }
                 var taskQuickAdd by remember { mutableStateOf(false) }
+
+                val openDrawer: () -> Unit = {
+                    scope.launch { drawerState.open() }
+                }
 
                 val openTopLevel: (Screen) -> Unit = { screen ->
                     navController.navigateTopLevel(screen.route)
                 }
 
-                val onMainPage: (Int) -> Unit = { index ->
-                    if (index in bottomItems.indices) openTopLevel(bottomItems[index])
+                val openTasksSection: (TaskSection) -> Unit = { section ->
+                    requestedTaskSection = section
+                    taskSectionRequestId++
+                    openTopLevel(Screen.Tasks)
+                }
+
+                val navigateFromDrawer: (String) -> Unit = { route ->
+                    scope.launch { drawerState.close() }
+                    when (route) {
+                        "settings" -> navController.navigate(Screen.Settings.route) {
+                            launchSingleTop = true
+                        }
+                        else -> navController.navigateTopLevel(route)
+                    }
                 }
 
                 val onRouteRequest: (String) -> Unit = { route ->
                     val normalized = route.substringBefore("?")
-                    when {
-                        route.startsWith("tasks") -> {
-                            requestedTaskTab = route.substringAfter("tab=", "0")
-                                .toIntOrNull()?.coerceIn(0, 4) ?: 0
-                            taskTabRequestId++
-                            openTopLevel(Screen.Tasks)
+                    val params = route.substringAfter("?", "")
+                        .split("&")
+                        .mapNotNull { part ->
+                            val pieces = part.split("=", limit = 2)
+                            if (pieces.size == 2 && pieces[0].isNotBlank()) {
+                                pieces[0] to pieces[1]
+                            } else {
+                                null
+                            }
                         }
+                        .toMap()
+                    when {
+                        normalized == "tasks" -> {
+                            val index = params["tab"]?.toIntOrNull()?.coerceIn(0, 4) ?: 0
+                            if (params["add"] == "1") taskQuickAdd = true
+                            openTasksSection(TaskSection.entries[index])
+                        }
+                        normalized == "money" -> {
+                            when (params["add"]) {
+                                "expense" -> moneyQuickAdd = MoneyQuickAdd.EXPENSE
+                                "income" -> moneyQuickAdd = MoneyQuickAdd.INCOME
+                            }
+                            openTopLevel(Screen.Money)
+                        }
+                        normalized == "readlisten" -> openTopLevel(Screen.ReadListen)
                         normalized == "assistant" -> openTopLevel(Screen.Assistant)
-                        normalized == "fitness" || route.startsWith("fitness") -> openTopLevel(Screen.Fitness)
-                        normalized == "settings" -> navController.navigate(Screen.Settings.route)
+                        normalized == "fitness" -> openTopLevel(Screen.Fitness)
+                        normalized == "settings" -> navController.navigate(Screen.Settings.route) {
+                            launchSingleTop = true
+                        }
                         else -> {
-                            val target = bottomItems.firstOrNull { it.route == normalized }
+                            val target = listOf(
+                                Screen.Home, Screen.ReadListen, Screen.Money, Screen.Tasks,
+                                Screen.Fitness, Screen.Assistant
+                            ).firstOrNull { it.route == normalized }
                             if (target != null) openTopLevel(target)
                         }
                     }
@@ -153,190 +212,188 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Scaffold(
-                    modifier = Modifier.fillMaxSize(),
-                    containerColor = MaterialTheme.colorScheme.background,
-                    bottomBar = {
-                        AnimatedVisibility(
-                            visible = bottomItems.any { it.route == currentRoute },
-                            enter = fadeIn(tween(180)),
-                            exit = fadeOut(tween(120))
-                        ) {
-                            Column {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    thickness = 1.dp
-                                )
-                                NavigationBar(
-                                    containerColor = MaterialTheme.colorScheme.surface,
-                                    tonalElevation = 0.dp
-                                ) {
-                                    bottomItems.forEach { screen ->
-                                        val selected = currentRoute == screen.route
-                                        NavigationBarItem(
-                                            selected = selected,
-                                            onClick = { if (!selected) openTopLevel(screen) },
-                                            icon = {
-                                                Icon(screen.icon, contentDescription = null)
-                                            },
-                                            label = { Text(screen.title) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                LaunchedEffect(Unit) {
+                    readingRepository.ensureSeeded()
+                }
+
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    gesturesEnabled = true,
+                    drawerContent = {
+                        GroveDrawer(
+                            currentRoute = currentRoute,
+                            displayName = displayName,
+                            versionName = versionName,
+                            onNavigate = navigateFromDrawer
+                        )
                     }
-                ) { innerPadding ->
-                    NavHost(
-                        navController = navController,
-                        startDestination = Screen.Home.route,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(innerPadding)
-                            .consumeWindowInsets(innerPadding),
-                        enterTransition = { fadeIn(tween(200)) },
-                        exitTransition = { fadeOut(tween(140)) },
-                        popEnterTransition = { fadeIn(tween(200)) },
-                        popExitTransition = { fadeOut(tween(140)) }
-                    ) {
-                        composable(Screen.Home.route) {
-                            val today = LocalDate.now()
-                            val todayKey = today.toString()
-                            val todayTasks = taskViewModel.tasksFor(todayKey).sortedWith(
-                                compareBy<Task> { it.isCompleted }
-                                    .thenBy { it.priority.ordinal }
-                                    .thenBy { it.scheduledMinute ?: Int.MAX_VALUE }
-                                    .thenBy { it.title.lowercase() }
-                            )
-                            val habits = taskViewModel.habits.map { habit ->
-                                HabitSummary(
-                                    title = habit.title,
-                                    done = taskViewModel.habitCompleted(habit.id, today)
+                ) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = MaterialTheme.colorScheme.background,
+                        bottomBar = {
+                            if (playback.mediaId != null) {
+                                MiniPlayerBar(
+                                    state = playback,
+                                    onTogglePlay = { PlaybackManager.togglePlayPause() },
+                                    onClose = { PlaybackManager.stop() },
+                                    onOpen = { openTopLevel(Screen.ReadListen) }
                                 )
                             }
-                            DashboardScreen(
-                                displayName = displayName,
-                                todayTasks = todayTasks,
-                                habits = habits,
-                                transactions = moneyViewModel.transactions,
-                                weeklyExpenses = moneyViewModel.lastSevenDaysExpenses(),
-                                monthIncomePaise = moneyViewModel.currentMonthIncomePaise,
-                                monthExpensePaise = moneyViewModel.currentMonthExpensePaise,
-                                monthBudgetPaise = moneyViewModel.monthBudgetPaise,
-                                monthInvestedPaise = moneyViewModel.currentMonthInvestedPaise,
-                                balanceHidden = balanceHidden,
-                                onToggleBalance = {
-                                    balanceHidden = !balanceHidden
-                                    preferences.balanceHidden = balanceHidden
-                                },
-                                onToggleTask = { taskViewModel.toggleTaskCompletion(it) },
-                                onNavigateToMoney = { onMainPage(1) },
-                                onNavigateToTasks = {
-                                    requestedTaskTab = 0
-                                    taskTabRequestId++
-                                    onMainPage(2)
-                                },
-                                onNavigateToAssistant = { onMainPage(4) },
-                                onNavigateToSettings = {
-                                    navController.navigate(Screen.Settings.route)
-                                },
-                                onAddExpense = {
-                                    moneyQuickAdd = MoneyQuickAdd.EXPENSE
-                                    onMainPage(1)
-                                },
-                                onAddIncome = {
-                                    moneyQuickAdd = MoneyQuickAdd.INCOME
-                                    onMainPage(1)
-                                },
-                                onAddTask = {
-                                    taskQuickAdd = true
-                                    requestedTaskTab = 0
-                                    taskTabRequestId++
-                                    onMainPage(2)
-                                }
-                            )
                         }
-
-                        composable(Screen.Money.route) {
-                            MoneyManagerScreen(
-                                viewModel = moneyViewModel,
-                                quickAdd = moneyQuickAdd,
-                                onQuickAddConsumed = { moneyQuickAdd = null }
-                            )
-                        }
-
-                        composable(Screen.Tasks.route) {
-                            TaskManagerScreen(
-                                viewModel = taskViewModel,
-                                initialTab = requestedTaskTab,
-                                tabRequestId = taskTabRequestId,
-                                openAddRequest = taskQuickAdd,
-                                onOpenAddConsumed = { taskQuickAdd = false }
-                            )
-                        }
-
-                        composable(Screen.Fitness.route) {
-                            HealthScreen(viewModel = healthViewModel)
-                        }
-
-                        composable(Screen.Assistant.route) {
-                            AiAssistantScreen(
-                                viewModel = assistantViewModel,
-                                taskViewModel = taskViewModel,
-                                moneyViewModel = moneyViewModel
-                            )
-                        }
-
-                        composable(
-                            route = Screen.Settings.route,
-                            enterTransition = {
-                                slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200))
-                            },
-                            exitTransition = { fadeOut(tween(120)) },
+                    ) { innerPadding ->
+                        NavHost(
+                            navController = navController,
+                            startDestination = Screen.Home.route,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(innerPadding)
+                                .consumeWindowInsets(innerPadding),
+                            enterTransition = { fadeIn(tween(200)) },
+                            exitTransition = { fadeOut(tween(140)) },
                             popEnterTransition = { fadeIn(tween(200)) },
-                            popExitTransition = {
-                                slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(160))
-                            }
+                            popExitTransition = { fadeOut(tween(140)) }
                         ) {
-                            SettingsScreen(
-                                displayName = displayName,
-                                themeMode = themeMode,
-                                onDisplayNameChange = {
-                                    displayName = it
-                                    preferences.displayName = it
-                                },
-                                onThemeModeChange = {
-                                    themeMode = it
-                                    preferences.themeMode = it
-                                },
-                                onBackClick = {
-                                    if (!navController.popBackStack()) {
-                                        navController.navigateTopLevel(Screen.Home.route)
-                                    }
-                                },
-                                transactionCount = moneyViewModel.transactions.size,
-                                investmentCount = moneyViewModel.investments.size,
-                                taskCount = taskViewModel.tasks.size,
-                                habitCount = taskViewModel.habits.size,
-                                noteCount = taskViewModel.notes.size,
-                                exerciseCount = healthViewModel.exercises.size,
-                                mealCount = healthViewModel.meals.size,
-                                onDataRestored = {
-                                    displayName = preferences.displayName
-                                    themeMode = preferences.themeMode
-                                    balanceHidden = preferences.balanceHidden
-                                    healthViewModel.reloadTargets()
-                                    TodayTasksWidgetProvider.updateAll(this@MainActivity)
-                                    MonthlyMoneyWidgetProvider.updateAll(this@MainActivity)
+                            composable(Screen.Home.route) {
+                                val today = LocalDate.now()
+                                val todayKey = today.toString()
+                                val todayTasks = taskViewModel.tasksFor(todayKey).sortedWith(
+                                    compareBy<Task> { it.isCompleted }
+                                        .thenBy { it.priority.ordinal }
+                                        .thenBy { it.scheduledMinute ?: Int.MAX_VALUE }
+                                        .thenBy { it.title.lowercase() }
+                                )
+                                val habits = taskViewModel.habits.map { habit ->
+                                    HabitSummary(
+                                        title = habit.title,
+                                        done = taskViewModel.habitCompleted(habit.id, today)
+                                    )
                                 }
-                            )
+                                DashboardScreen(
+                                    displayName = displayName,
+                                    todayTasks = todayTasks,
+                                    habits = habits,
+                                    transactions = moneyViewModel.transactions,
+                                    weeklyExpenses = moneyViewModel.lastSevenDaysExpenses(),
+                                    monthIncomePaise = moneyViewModel.currentMonthIncomePaise,
+                                    monthExpensePaise = moneyViewModel.currentMonthExpensePaise,
+                                    monthBudgetPaise = moneyViewModel.monthBudgetPaise,
+                                    monthInvestedPaise = moneyViewModel.currentMonthInvestedPaise,
+                                    balanceHidden = balanceHidden,
+                                    onToggleBalance = {
+                                        balanceHidden = !balanceHidden
+                                        preferences.balanceHidden = balanceHidden
+                                    },
+                                    onToggleTask = { taskViewModel.toggleTaskCompletion(it) },
+                                    onOpenMenu = openDrawer,
+                                    onNavigateToMoney = { openTopLevel(Screen.Money) },
+                                    onNavigateToTasks = { openTasksSection(TaskSection.TODAY) },
+                                    onNavigateToHabits = { openTasksSection(TaskSection.HABITS) },
+                                    onNavigateToAssistant = { openTopLevel(Screen.Assistant) },
+                                    onNavigateToReadListen = { openTopLevel(Screen.ReadListen) },
+                                    onNavigateToSettings = {
+                                        navController.navigate(Screen.Settings.route)
+                                    },
+                                    onAddExpense = {
+                                        moneyQuickAdd = MoneyQuickAdd.EXPENSE
+                                        openTopLevel(Screen.Money)
+                                    },
+                                    onAddIncome = {
+                                        moneyQuickAdd = MoneyQuickAdd.INCOME
+                                        openTopLevel(Screen.Money)
+                                    },
+                                    onAddTask = {
+                                        taskQuickAdd = true
+                                        openTasksSection(TaskSection.TODAY)
+                                    },
+                                    briefStoryTitle = brief.stories.firstOrNull()?.title,
+                                    briefPodcastTitle = brief.podcast?.title
+                                )
+                            }
+
+                            composable(Screen.ReadListen.route) {
+                                ReadListenScreen(onOpenMenu = openDrawer)
+                            }
+
+                            composable(Screen.Money.route) {
+                                MoneyManagerScreen(
+                                    viewModel = moneyViewModel,
+                                    quickAdd = moneyQuickAdd,
+                                    onQuickAddConsumed = { moneyQuickAdd = null },
+                                    onOpenMenu = openDrawer
+                                )
+                            }
+
+                            composable(Screen.Tasks.route) {
+                                TaskManagerScreen(
+                                    viewModel = taskViewModel,
+                                    initialSection = requestedTaskSection,
+                                    sectionRequestId = taskSectionRequestId,
+                                    openAddRequest = taskQuickAdd,
+                                    onOpenAddConsumed = { taskQuickAdd = false },
+                                    onOpenMenu = openDrawer
+                                )
+                            }
+
+                            composable(Screen.Fitness.route) {
+                                HealthScreen(
+                                    viewModel = healthViewModel,
+                                    onOpenMenu = openDrawer
+                                )
+                            }
+
+                            composable(Screen.Assistant.route) {
+                                AiAssistantScreen(
+                                    viewModel = assistantViewModel,
+                                    taskViewModel = taskViewModel,
+                                    moneyViewModel = moneyViewModel,
+                                    onOpenMenu = openDrawer
+                                )
+                            }
+
+                            composable(
+                                route = Screen.Settings.route,
+                                enterTransition = {
+                                    slideInHorizontally(tween(240)) { it / 4 } + fadeIn(tween(200))
+                                },
+                                exitTransition = { fadeOut(tween(120)) },
+                                popEnterTransition = { fadeIn(tween(200)) },
+                                popExitTransition = {
+                                    slideOutHorizontally(tween(220)) { it / 4 } + fadeOut(tween(160))
+                                }
+                            ) {
+                                SettingsScreen(
+                                    displayName = displayName,
+                                    themeMode = themeMode,
+                                    onDisplayNameChange = {
+                                        displayName = it
+                                        preferences.displayName = it
+                                    },
+                                    onThemeModeChange = {
+                                        themeMode = it
+                                        preferences.themeMode = it
+                                    },
+                                    onBackClick = {
+                                        if (!navController.popBackStack()) {
+                                            navController.navigateTopLevel(Screen.Home.route)
+                                        }
+                                    },
+                                    transactionCount = moneyViewModel.transactions.size,
+                                    investmentCount = moneyViewModel.investments.size,
+                                    taskCount = taskViewModel.tasks.size,
+                                    habitCount = taskViewModel.habits.size,
+                                    noteCount = taskViewModel.notes.size,
+                                    exerciseCount = healthViewModel.exercises.size,
+                                    mealCount = healthViewModel.meals.size,
+                                    onDataRestored = {
+                                        displayName = preferences.displayName
+                                        themeMode = preferences.themeMode
+                                        balanceHidden = preferences.balanceHidden
+                                        healthViewModel.reloadTargets()
+                                        GroveWidgets.refreshAll(this@MainActivity)
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -345,9 +402,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Standard bottom-navigation behaviour: each tab is its own destination, its state is
-     * saved when leaving and restored when coming back, and the back stack never grows by
-     * walking between tabs. Back from a secondary tab therefore returns Home, then exits.
+     * Top-level modules are separate destinations: state is saved when leaving
+     * and restored when returning, and the back stack never grows by walking
+     * between modules. Back from a module returns Home, then exits.
      */
     private fun NavHostController.navigateTopLevel(route: String) {
         navigate(route) {
@@ -366,8 +423,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        TodayTasksWidgetProvider.updateAll(this)
-        MonthlyMoneyWidgetProvider.updateAll(this)
+        GroveWidgets.refreshAll(this)
     }
 
     companion object {

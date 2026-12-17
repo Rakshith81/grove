@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AssistChip
@@ -62,6 +63,7 @@ fun AiAssistantScreen(
     viewModel: AiAssistantViewModel,
     taskViewModel: TaskViewModel,
     moneyViewModel: MoneyViewModel,
+    onOpenMenu: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null
 ) {
     val accent = MaterialTheme.colorScheme.tertiary
@@ -92,8 +94,13 @@ fun AiAssistantScreen(
                     Text("Chat works offline · voice uses Android speech service", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } },
                 navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") }
+                    when {
+                        onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                        }
+                        onBackClick != null -> IconButton(onClick = onBackClick) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
                     }
                 },
                 actions = { IconButton(onClick = viewModel::clear) { Icon(Icons.Default.Refresh, contentDescription = "Clear conversation") } },

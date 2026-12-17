@@ -14,7 +14,6 @@ import com.rakshith.mypersonalos.ui.money.data.FinanceRepository
 import com.rakshith.mypersonalos.ui.money.data.InvestmentContributionEntity
 import com.rakshith.mypersonalos.ui.money.data.MoneyTransactionEntity
 import com.rakshith.mypersonalos.ui.money.data.MonthlyBudgetEntity
-import com.rakshith.mypersonalos.widget.MonthlyMoneyWidgetProvider
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DateFormat
@@ -153,7 +152,6 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
         )
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveTransaction(entity)
-            MonthlyMoneyWidgetProvider.updateAll(getApplication())
         }
         selectMonth(epochToLocalDate(occurredAtMillis).let(YearMonth::from))
     }
@@ -181,7 +179,6 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
                     note.trim()
                 )
             )
-            MonthlyMoneyWidgetProvider.updateAll(getApplication())
         }
         selectMonth(epochToLocalDate(occurredAtMillis).let(YearMonth::from))
     }
@@ -189,7 +186,6 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteTransaction(id: String) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteTransaction(id)
-            MonthlyMoneyWidgetProvider.updateAll(getApplication())
         }
     }
 
@@ -212,7 +208,6 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
         )
         viewModelScope.launch(Dispatchers.IO) {
             repository.saveInvestment(entity)
-            MonthlyMoneyWidgetProvider.updateAll(getApplication())
         }
         selectMonth(epochToLocalDate(investedAtMillis).let(YearMonth::from))
     }
@@ -232,7 +227,6 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
                     limitPaise = amountPaise
                 )
             )
-            MonthlyMoneyWidgetProvider.updateAll(getApplication())
         }
     }
 

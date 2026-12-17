@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,8 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -43,6 +42,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Search
@@ -88,6 +88,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -105,6 +106,7 @@ import com.rakshith.mypersonalos.ui.common.humanDate
 import com.rakshith.mypersonalos.ui.common.localDateToEpochMillis
 import com.rakshith.mypersonalos.ui.common.safePercent
 import com.rakshith.mypersonalos.ui.common.utcDateMillisToLocalDate
+import androidx.activity.compose.BackHandler
 import com.rakshith.mypersonalos.ui.theme.LocalAppDarkTheme
 import com.rakshith.mypersonalos.ui.theme.expenseColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
@@ -118,8 +120,16 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val TaskAccent = Color(0xFF2F7A5D)
-private val TaskAccentDark = Color(0xFF7FC3A7)
+private val TaskAccent = Color(0xFF3E5236)
+private val TaskAccentDark = Color(0xFFB6CB9F)
+
+enum class TaskSection(val label: String, val subtitle: String, val icon: ImageVector) {
+    TODAY("To-do", "Plan it · do it · close the day", Icons.Default.TaskAlt),
+    CALENDAR("Calendar", "See the month at a glance", Icons.Default.CalendarMonth),
+    REMINDERS("Reminders", "Timed tasks and recurring nudges", Icons.Default.NotificationsActive),
+    HABITS("Habits", "Small things, done daily", Icons.Default.LocalFireDepartment),
+    NOTES("Notes", "Loose thoughts, kept nearby", Icons.Default.EditNote)
+}
 
 private data class TaskDraft(
     val title: String,
@@ -135,19 +145,21 @@ private data class TaskDraft(
 @Composable
 fun TaskManagerScreen(
     viewModel: TaskViewModel,
-    initialTab: Int = 0,
-    tabRequestId: Int = 0,
+    initialSection: TaskSection = TaskSection.TODAY,
+    sectionRequestId: Int = 0,
     openAddRequest: Boolean = false,
     onOpenAddConsumed: () -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null
 ) {
-    var tab by rememberSaveable(initialTab, tabRequestId) {
-        mutableIntStateOf(initialTab.coerceIn(0, 4))
+    var sectionName by rememberSaveable(initialSection, sectionRequestId) {
+        mutableStateOf(initialSection.name)
     }
-    val pagerState = rememberPagerState(initialPage = initialTab.coerceIn(0, 4), pageCount = { 5 })
-    val pageScope = rememberCoroutineScope()
-    LaunchedEffect(tab) { if (pagerState.currentPage != tab) pagerState.animateScrollToPage(tab) }
-    LaunchedEffect(pagerState.currentPage) { tab = pagerState.currentPage }
+    val section = runCatching { TaskSection.valueOf(sectionName) }.getOrDefault(TaskSection.TODAY)
+
+    fun openSection(target: TaskSection) {
+        sectionName = target.name
+    }
 
     var selectedDate by remember { mutableStateOf(LocalDate.now()) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -171,13 +183,20 @@ fun TaskManagerScreen(
 
     LaunchedEffect(openAddRequest) {
         if (openAddRequest) {
-            when (tab) {
-                3 -> showAddHabit = true
-                4 -> { editingNote = null; showAddNote = true }
-                else -> openTaskEditor(null)
+            when (section) {
+                TaskSection.HABITS -> showAddHabit = true
+                TaskSection.NOTES -> { editingNote = null; showAddNote = true }
+                else -> {
+                    openSection(TaskSection.TODAY)
+                    openTaskEditor(null)
+                }
             }
             onOpenAddConsumed()
         }
+    }
+
+    BackHandler(enabled = section != TaskSection.TODAY) {
+        openSection(TaskSection.TODAY)
     }
 
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -194,7 +213,7 @@ fun TaskManagerScreen(
                 )
             }
             selectedDate = runCatching { LocalDate.parse(draft.date) }.getOrDefault(selectedDate)
-            tab = 0
+            openSection(TaskSection.TODAY)
             showAddDialog = false
             reminderPermissionMessage = if (granted) {
                 "Reminder scheduled. Android may adjust delivery time to save battery."
@@ -225,15 +244,23 @@ fun TaskManagerScreen(
                     Column {
                         Text("Tasks", fontWeight = FontWeight.Bold)
                         Text(
-                            "Plan it · do it · close the day",
+                            section.subtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                    when {
+                        section != TaskSection.TODAY -> IconButton(
+                            onClick = { openSection(TaskSection.TODAY) }
+                        ) {
+                            Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back to to-do")
+                        }
+                        onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                        }
+                        onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back")
                         }
                     }
@@ -244,20 +271,20 @@ fun TaskManagerScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
-                    when (tab) {
-                        3 -> showAddHabit = true
-                        4 -> { editingNote = null; showAddNote = true }
+                    when (section) {
+                        TaskSection.HABITS -> showAddHabit = true
+                        TaskSection.NOTES -> { editingNote = null; showAddNote = true }
                         else -> openTaskEditor(null)
                     }
                 },
                 containerColor = if (LocalAppDarkTheme.current) TaskAccentDark else TaskAccent,
-                contentColor = if (LocalAppDarkTheme.current) Color(0xFF07130D) else Color.White,
+                contentColor = if (LocalAppDarkTheme.current) Color(0xFF172112) else Color.White,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = {
                     Text(
-                        when (tab) {
-                            3 -> "Add habit"
-                            4 -> "Add note"
+                        when (section) {
+                            TaskSection.HABITS -> "Add habit"
+                            TaskSection.NOTES -> "Add note"
                             else -> "Add task"
                         }
                     )
@@ -266,95 +293,54 @@ fun TaskManagerScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                listOf("To-do", "Calendar", "Reminders", "Habits", "Notes").forEachIndexed { index, title ->
-                    val selected = tab == index
-                    Column(
-                        Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable { pageScope.launch { pagerState.animateScrollToPage(index) } }
-                            .padding(top = 10.dp, bottom = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
-                    ) {
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) MaterialTheme.colorScheme.onSurface
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Clip
-                        )
-                        Box(
-                            Modifier
-                                .width(24.dp)
-                                .height(3.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                                )
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                when (page) {
-                    0 -> TodoPage(
-                        viewModel = viewModel,
-                        selectedDate = selectedDate,
-                        dayTasks = dayTasks,
-                        done = done,
-                        pending = pending,
-                        onPickDate = { showDatePicker = true },
-                        onFinishDay = { confirmFinishDay = true },
-                        onToggle = { viewModel.toggleTaskCompletion(it) },
-                        onEdit = { openTaskEditor(it) },
-                        onDelete = { taskToDelete = it },
-                        onAdd = { openTaskEditor(null) }
-                    )
-                    1 -> CalendarPage(
-                        viewModel = viewModel,
-                        selectedDate = selectedDate,
-                        onPreviousMonth = { selectedDate = selectedDate.minusMonths(1).withDayOfMonth(1) },
-                        onNextMonth = { selectedDate = selectedDate.plusMonths(1).withDayOfMonth(1) },
-                        onSelectDate = { date -> selectedDate = date; tab = 0 },
-                        onToggle = { viewModel.toggleTaskCompletion(it) },
-                        onEdit = { openTaskEditor(it) },
-                        onDelete = { taskToDelete = it },
-                        onAdd = { openTaskEditor(null) }
-                    )
-                    2 -> RemindersPage(
-                        viewModel = viewModel,
-                        permissionMessage = reminderPermissionMessage,
-                        onToggle = { viewModel.toggleTaskCompletion(it) },
-                        onEdit = { openTaskEditor(it) },
-                        onDelete = { taskToDelete = it },
-                        onAdd = { openTaskEditor(null) }
-                    )
-                    3 -> HabitsPage(
-                        viewModel = viewModel,
-                        selectedDate = selectedDate,
-                        onPickDate = { showDatePicker = true },
-                        onToggle = { habitId -> viewModel.toggleHabit(habitId, selectedDateText) },
-                        onDelete = { habitToDelete = it },
-                        onAdd = { showAddHabit = true }
-                    )
-                    else -> NotesPage(
-                        viewModel = viewModel,
-                        onEdit = { editingNote = it; showAddNote = true },
-                        onDelete = { noteToDelete = it },
-                        onAdd = { editingNote = null; showAddNote = true }
-                    )
-                }
+            when (section) {
+                TaskSection.TODAY -> TodoPage(
+                    viewModel = viewModel,
+                    selectedDate = selectedDate,
+                    dayTasks = dayTasks,
+                    done = done,
+                    pending = pending,
+                    onPickDate = { showDatePicker = true },
+                    onFinishDay = { confirmFinishDay = true },
+                    onToggle = { viewModel.toggleTaskCompletion(it) },
+                    onEdit = { openTaskEditor(it) },
+                    onDelete = { taskToDelete = it },
+                    onAdd = { openTaskEditor(null) },
+                    onOpenSection = { openSection(it) }
+                )
+                TaskSection.CALENDAR -> CalendarPage(
+                    viewModel = viewModel,
+                    selectedDate = selectedDate,
+                    onPreviousMonth = { selectedDate = selectedDate.minusMonths(1).withDayOfMonth(1) },
+                    onNextMonth = { selectedDate = selectedDate.plusMonths(1).withDayOfMonth(1) },
+                    onSelectDate = { date -> selectedDate = date; openSection(TaskSection.TODAY) },
+                    onToggle = { viewModel.toggleTaskCompletion(it) },
+                    onEdit = { openTaskEditor(it) },
+                    onDelete = { taskToDelete = it },
+                    onAdd = { openTaskEditor(null) }
+                )
+                TaskSection.REMINDERS -> RemindersPage(
+                    viewModel = viewModel,
+                    permissionMessage = reminderPermissionMessage,
+                    onToggle = { viewModel.toggleTaskCompletion(it) },
+                    onEdit = { openTaskEditor(it) },
+                    onDelete = { taskToDelete = it },
+                    onAdd = { openTaskEditor(null) }
+                )
+                TaskSection.HABITS -> HabitsPage(
+                    viewModel = viewModel,
+                    selectedDate = selectedDate,
+                    onPickDate = { showDatePicker = true },
+                    onToggle = { habitId -> viewModel.toggleHabit(habitId, selectedDateText) },
+                    onDelete = { habitToDelete = it },
+                    onAdd = { showAddHabit = true }
+                )
+                TaskSection.NOTES -> NotesPage(
+                    viewModel = viewModel,
+                    onEdit = { editingNote = it; showAddNote = true },
+                    onDelete = { noteToDelete = it },
+                    onAdd = { editingNote = null; showAddNote = true }
+                )
             }
         }
     }
@@ -400,7 +386,7 @@ fun TaskManagerScreen(
                         )
                     }
                     selectedDate = runCatching { LocalDate.parse(draft.date) }.getOrDefault(selectedDate)
-                    tab = 0
+                    openSection(TaskSection.TODAY)
                     showAddDialog = false
                     editingTask = null
                 }
@@ -520,7 +506,8 @@ private fun TodoPage(
     onToggle: (Task) -> Unit,
     onEdit: (Task) -> Unit,
     onDelete: (Task) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onOpenSection: (TaskSection) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf("All") }
@@ -538,6 +525,7 @@ private fun TodoPage(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { DateHeader(selectedDate, showDatePicker = onPickDate) }
+        item { TaskSectionShortcuts(onOpenSection = onOpenSection) }
         item {
             DayProgress(
                 done = done,
@@ -636,6 +624,43 @@ private fun TodoPage(
                     onEdit = { onEdit(task) },
                     onDelete = { onDelete(task) }
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TaskSectionShortcuts(onOpenSection: (TaskSection) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(TaskSection.CALENDAR, TaskSection.REMINDERS, TaskSection.HABITS, TaskSection.NOTES).forEach { section ->
+            Surface(
+                onClick = { onOpenSection(section) },
+                modifier = Modifier.weight(1f),
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        section.icon,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        section.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

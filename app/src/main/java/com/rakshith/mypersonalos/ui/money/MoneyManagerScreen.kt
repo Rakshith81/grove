@@ -16,13 +16,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -32,6 +31,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -53,10 +53,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -67,7 +65,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -96,13 +94,21 @@ import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
 import com.rakshith.mypersonalos.ui.theme.skyColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
+import androidx.activity.compose.BackHandler
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlinx.coroutines.launch
 
 enum class MoneyQuickAdd { EXPENSE, INCOME }
+
+enum class MoneySection(val label: String, val subtitle: String) {
+    OVERVIEW("Overview", "Manual, private and on this device"),
+    ACTIVITY("Activity", "Every entry, in one calm list"),
+    BUDGET("Budget", "Limits for this month"),
+    INSIGHTS("Insights", "Patterns, not predictions"),
+    INVEST("Invest", "What you set aside")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,11 +116,15 @@ fun MoneyManagerScreen(
     viewModel: MoneyViewModel,
     quickAdd: MoneyQuickAdd? = null,
     onQuickAddConsumed: () -> Unit = {},
+    onOpenMenu: (() -> Unit)? = null,
     onBackClick: (() -> Unit)? = null
 ) {
-    val pagerState = rememberPagerState(pageCount = { 5 })
-    val tab = pagerState.currentPage
-    val scope = rememberCoroutineScope()
+    var sectionName by rememberSaveable { mutableStateOf(MoneySection.OVERVIEW.name) }
+    val section = runCatching { MoneySection.valueOf(sectionName) }.getOrDefault(MoneySection.OVERVIEW)
+
+    fun openSection(target: MoneySection) {
+        sectionName = target.name
+    }
 
     var showEntryDialog by remember { mutableStateOf(false) }
     var entryIncome by remember { mutableStateOf(false) }
@@ -133,12 +143,16 @@ fun MoneyManagerScreen(
         showEntryDialog = true
     }
 
-    LaunchedEffect(quickAdd, tab) {
+    LaunchedEffect(quickAdd) {
         if (quickAdd != null) {
-            if (tab != 1) scope.launch { pagerState.scrollToPage(1) }
+            openSection(MoneySection.ACTIVITY)
             openNewEntry(quickAdd == MoneyQuickAdd.INCOME)
             onQuickAddConsumed()
         }
+    }
+
+    BackHandler(enabled = section != MoneySection.OVERVIEW) {
+        openSection(MoneySection.OVERVIEW)
     }
 
     Scaffold(
@@ -148,15 +162,23 @@ fun MoneyManagerScreen(
                     Column {
                         Text("Money", fontWeight = FontWeight.Bold)
                         Text(
-                            "Manual, private and on this device",
+                            section.subtitle,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 },
                 navigationIcon = {
-                    if (onBackClick != null) {
-                        IconButton(onClick = onBackClick) {
+                    when {
+                        section != MoneySection.OVERVIEW -> IconButton(
+                            onClick = { openSection(MoneySection.OVERVIEW) }
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to overview")
+                        }
+                        onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                        }
+                        onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ChevronLeft, contentDescription = "Back")
                         }
                     }
@@ -165,75 +187,62 @@ fun MoneyManagerScreen(
             )
         },
         floatingActionButton = {
-            when (tab) {
-                0, 1 -> ExtendedFloatingActionButton(
+            when (section) {
+                MoneySection.OVERVIEW, MoneySection.ACTIVITY -> ExtendedFloatingActionButton(
                     onClick = { openNewEntry(false) },
                     icon = { Icon(Icons.Default.Add, null) },
                     text = { Text("Add entry") }
                 )
-                2 -> ExtendedFloatingActionButton(
+                MoneySection.BUDGET -> ExtendedFloatingActionButton(
                     onClick = { budgetCategory = null; showBudgetDialog = true },
                     icon = { Icon(Icons.Default.Add, null) },
                     text = { Text("Set budget") }
                 )
-                4 -> ExtendedFloatingActionButton(
+                MoneySection.INVEST -> ExtendedFloatingActionButton(
                     onClick = { showInvestmentDialog = true },
                     icon = { Icon(Icons.Default.Add, null) },
                     text = { Text("Log investment") }
                 )
+                MoneySection.INSIGHTS -> Unit
             }
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             MonthSwitcher(viewModel)
-            PrimaryScrollableTabRow(
-                selectedTabIndex = tab,
-                edgePadding = 12.dp,
-                containerColor = MaterialTheme.colorScheme.background
-            ) {
-                listOf("Overview", "Activity", "Budget", "Insights", "Invest").forEachIndexed { index, title ->
-                    Tab(
-                        selected = tab == index,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
-                        text = { Text(title) }
-                    )
-                }
-            }
-            HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                when (page) {
-                    0 -> MoneyOverview(
-                        viewModel = viewModel,
-                        onAddEntry = { openNewEntry(false) },
-                        onSetBudget = { budgetCategory = null; showBudgetDialog = true },
-                        onSeeActivity = { scope.launch { pagerState.animateScrollToPage(1) } },
-                        onSeeInsights = { scope.launch { pagerState.animateScrollToPage(3) } },
-                        onSeeInvestments = { scope.launch { pagerState.animateScrollToPage(4) } },
-                        onEdit = { editingTransaction = it },
-                        onDelete = { transactionToDelete = it }
-                    )
-                    1 -> MoneyActivity(
-                        viewModel = viewModel,
-                        onEdit = { editingTransaction = it },
-                        onDelete = { transactionToDelete = it },
-                        onAddExpense = { openNewEntry(false) },
-                        onAddIncome = { openNewEntry(true) }
-                    )
-                    2 -> MoneyBudget(
-                        viewModel = viewModel,
-                        onEditBudget = { budgetCategory = null; showBudgetDialog = true },
-                        onEditCategory = { budgetCategory = it; showBudgetDialog = true }
-                    )
-                    3 -> MoneyInsights(
-                        viewModel = viewModel,
-                        onEdit = { editingTransaction = it },
-                        onDelete = { transactionToDelete = it }
-                    )
-                    else -> MoneyInvestments(
-                        viewModel = viewModel,
-                        onAdd = { showInvestmentDialog = true },
-                        onDelete = { investmentToDelete = it }
-                    )
-                }
+            when (section) {
+                MoneySection.OVERVIEW -> MoneyOverview(
+                    viewModel = viewModel,
+                    onAddEntry = { openNewEntry(false) },
+                    onSetBudget = { budgetCategory = null; showBudgetDialog = true },
+                    onSeeActivity = { openSection(MoneySection.ACTIVITY) },
+                    onSeeBudget = { openSection(MoneySection.BUDGET) },
+                    onSeeInsights = { openSection(MoneySection.INSIGHTS) },
+                    onSeeInvestments = { openSection(MoneySection.INVEST) },
+                    onEdit = { editingTransaction = it },
+                    onDelete = { transactionToDelete = it }
+                )
+                MoneySection.ACTIVITY -> MoneyActivity(
+                    viewModel = viewModel,
+                    onEdit = { editingTransaction = it },
+                    onDelete = { transactionToDelete = it },
+                    onAddExpense = { openNewEntry(false) },
+                    onAddIncome = { openNewEntry(true) }
+                )
+                MoneySection.BUDGET -> MoneyBudget(
+                    viewModel = viewModel,
+                    onEditBudget = { budgetCategory = null; showBudgetDialog = true },
+                    onEditCategory = { budgetCategory = it; showBudgetDialog = true }
+                )
+                MoneySection.INSIGHTS -> MoneyInsights(
+                    viewModel = viewModel,
+                    onEdit = { editingTransaction = it },
+                    onDelete = { transactionToDelete = it }
+                )
+                MoneySection.INVEST -> MoneyInvestments(
+                    viewModel = viewModel,
+                    onAdd = { showInvestmentDialog = true },
+                    onDelete = { investmentToDelete = it }
+                )
             }
         }
     }
@@ -355,6 +364,7 @@ private fun MoneyOverview(
     onAddEntry: () -> Unit,
     onSetBudget: () -> Unit,
     onSeeActivity: () -> Unit,
+    onSeeBudget: () -> Unit,
     onSeeInsights: () -> Unit,
     onSeeInvestments: () -> Unit,
     onEdit: (Transaction) -> Unit,
@@ -438,6 +448,15 @@ private fun MoneyOverview(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End
+                    ) {
+                        TextButton(onClick = onSeeBudget) {
+                            Text("Open budget")
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
