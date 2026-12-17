@@ -263,6 +263,34 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
             }
             .sortedByDescending { it.amountPaise }
 
+    /**
+     * Categories ordered for fast entry: the two most recent, then the most
+     * frequent, then sensible defaults. "Other" always stays last.
+     */
+    fun suggestedCategories(isIncome: Boolean): List<String> {
+        val history = _transactions.filter { it.isIncome == isIncome }
+        val recent = history
+            .sortedByDescending { it.dateMillis }
+            .map { it.category.trim() }
+            .filter { it.isNotBlank() }
+        val frequent = history
+            .groupingBy { it.category.trim() }
+            .eachCount()
+            .entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
+            .filter { it.isNotBlank() }
+        val defaults = categoryDefaults(isIncome)
+        val ordered = (recent.take(2) + frequent + recent + defaults)
+            .filterNot { it == "Other" }
+            .distinct()
+        return ordered + "Other"
+    }
+
+    /** The category that should be selected before the user taps anything. */
+    fun defaultCategory(isIncome: Boolean): String =
+        suggestedCategories(isIncome).firstOrNull { it != "Other" } ?: "Other"
+
     fun monthlyTotals(count: Int = 6): List<MonthlyTotal> {
         val end = selectedMonth
         return (count - 1 downTo 0).map { offset ->

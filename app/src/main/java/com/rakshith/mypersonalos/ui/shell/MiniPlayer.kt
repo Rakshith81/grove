@@ -40,9 +40,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackState
-import com.rakshith.mypersonalos.ui.theme.Forest
 import com.rakshith.mypersonalos.ui.theme.HeroText
-import com.rakshith.mypersonalos.ui.theme.Moss
+import com.rakshith.mypersonalos.ui.theme.Aubergine
+import com.rakshith.mypersonalos.ui.theme.SunGold
+import com.rakshith.mypersonalos.ui.theme.Terracotta
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -95,7 +96,7 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(Forest, Moss))),
+                        .background(Brush.linearGradient(listOf(Aubergine, Terracotta, SunGold))),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

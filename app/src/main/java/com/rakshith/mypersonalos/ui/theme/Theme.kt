@@ -16,79 +16,79 @@ import androidx.compose.ui.unit.dp
 val LocalAppDarkTheme = staticCompositionLocalOf { false }
 
 private val LightColorScheme = lightColorScheme(
-    primary = Forest,
-    onPrimary = PaperLow,
-    primaryContainer = Sage,
-    onPrimaryContainer = SageDeep,
-    secondary = Color(0xFF6C5F4D),
-    onSecondary = PaperLow,
-    secondaryContainer = Color(0xFFEFE6D6),
-    onSecondaryContainer = Color(0xFF2F281E),
+    primary = Terracotta,
+    onPrimary = Color(0xFFFFF8F4),
+    primaryContainer = ClayWash,
+    onPrimaryContainer = ClayWashDeep,
+    secondary = Aubergine,
+    onSecondary = Color(0xFFFFF7EF),
+    secondaryContainer = Color(0xFFF0E6EA),
+    onSecondaryContainer = Color(0xFF2A1730),
     tertiary = InvestmentInk,
-    onTertiary = PaperLow,
-    tertiaryContainer = Color(0xFFEDE4EE),
-    onTertiaryContainer = Color(0xFF2B2530),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFFFEECF),
+    onTertiaryContainer = Color(0xFF3C2200),
     background = Paper,
     onBackground = Ink,
     surface = PaperLow,
     onSurface = Ink,
-    surfaceVariant = PaperDim,
+    surfaceVariant = Color(0xFFF5EEEB),
     onSurfaceVariant = InkSoft,
-    surfaceTint = Forest,
-    surfaceBright = Color(0xFFFFFDF8),
-    surfaceDim = Color(0xFFE9E2D3),
+    surfaceTint = Terracotta,
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceDim = Color(0xFFF3E8E3),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFCF8F1),
-    surfaceContainer = Color(0xFFF5F0E5),
-    surfaceContainerHigh = Color(0xFFEFE9DC),
-    surfaceContainerHighest = Color(0xFFE9E2D2),
-    outline = Color(0xFF8E8676),
+    surfaceContainerLow = Color(0xFFFFFCFA),
+    surfaceContainer = Color(0xFFFBF4F0),
+    surfaceContainerHigh = Color(0xFFF6ECE7),
+    surfaceContainerHighest = Color(0xFFF0E3DD),
+    outline = Color(0xFF8E7E86),
     outlineVariant = Line,
-    error = Color(0xFF9C4B34),
-    onError = Color(0xFFFFF8F4),
-    errorContainer = Color(0xFFF3E0D5),
-    onErrorContainer = Color(0xFF3B1A10),
-    inverseSurface = Color(0xFF2B2A24),
-    inverseOnSurface = Color(0xFFF4F0E7),
-    inversePrimary = MossLight
+    error = Color(0xFFB3264A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFBE0E4),
+    onErrorContainer = Color(0xFF3D0A16),
+    inverseSurface = Color(0xFF322B33),
+    inverseOnSurface = Color(0xFFF8EFF2),
+    inversePrimary = TerracottaLight
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = MossLight,
-    onPrimary = Color(0xFF1C2A16),
-    primaryContainer = SageDark,
-    onPrimaryContainer = Color(0xFFDCEBCB),
-    secondary = Color(0xFFD3C3AC),
-    onSecondary = Color(0xFF2A241B),
-    secondaryContainer = Color(0xFF3A3328),
-    onSecondaryContainer = Color(0xFFECE2D2),
+    primary = TerracottaLight,
+    onPrimary = Color(0xFF4A1204),
+    primaryContainer = TerracottaDark,
+    onPrimaryContainer = Color(0xFFFFD9CB),
+    secondary = Color(0xFFE3CFC7),
+    onSecondary = Color(0xFF3A2A2E),
+    secondaryContainer = Color(0xFF392B38),
+    onSecondaryContainer = Color(0xFFF4E5EC),
     tertiary = InvestmentInkDark,
-    onTertiary = Color(0xFF2B2530),
-    tertiaryContainer = Color(0xFF3D3642),
-    onTertiaryContainer = Color(0xFFE9E1EC),
+    onTertiary = Color(0xFF422B00),
+    tertiaryContainer = Color(0xFF5C3F0A),
+    onTertiaryContainer = Color(0xFFFFE3B0),
     background = Night,
     onBackground = NightText,
     surface = NightSurface,
     onSurface = NightText,
     surfaceVariant = NightElevated,
     onSurfaceVariant = NightMuted,
-    surfaceTint = MossLight,
-    surfaceBright = Color(0xFF252A20),
+    surfaceTint = TerracottaLight,
+    surfaceBright = Color(0xFF33293D),
     surfaceDim = Night,
-    surfaceContainerLowest = Color(0xFF0B0D0A),
-    surfaceContainerLow = Color(0xFF141710),
-    surfaceContainer = Color(0xFF1A1E16),
-    surfaceContainerHigh = Color(0xFF22271D),
-    surfaceContainerHighest = Color(0xFF2B3125),
-    outline = Color(0xFF7C776A),
+    surfaceContainerLowest = Color(0xFF0D0A11),
+    surfaceContainerLow = Color(0xFF15101C),
+    surfaceContainer = Color(0xFF1B1524),
+    surfaceContainerHigh = Color(0xFF261E30),
+    surfaceContainerHighest = Color(0xFF32283D),
+    outline = Color(0xFF8F8197),
     outlineVariant = NightLine,
-    error = ExpenseInkDark,
-    onError = Color(0xFF3A160D),
-    errorContainer = Color(0xFF4A2418),
-    onErrorContainer = Color(0xFFF4DCD2),
+    error = Color(0xFFFFB1BE),
+    onError = Color(0xFF5A0B20),
+    errorContainer = Color(0xFF7A1C33),
+    onErrorContainer = Color(0xFFFFD9DE),
     inverseSurface = NightText,
-    inverseOnSurface = Night,
-    inversePrimary = Forest
+    inverseOnSurface = Color(0xFF1B1524),
+    inversePrimary = Terracotta
 )
 
 private val AppShapes = Shapes(
@@ -114,7 +114,7 @@ fun GroveTheme(
     }
 }
 
-/** Semantic data colours, kept muted so they read as marks rather than decoration. */
+/** Semantic data colours, used only where the number itself has meaning. */
 @Composable
 fun incomeColor(): Color = if (LocalAppDarkTheme.current) IncomeInkDark else IncomeInk
 
@@ -130,12 +130,22 @@ fun warningColor(): Color = if (LocalAppDarkTheme.current) WarningInkDark else W
 @Composable
 fun skyColor(): Color = if (LocalAppDarkTheme.current) SkyInkDark else SkyInk
 
-/** Deep forest gradient used by hero cards and the drawer header. */
+/** Warm sunset gradient: aubergine, clay and terracotta — one family, no rainbow. */
 @Composable
 fun heroBrush(): Brush = if (LocalAppDarkTheme.current) {
-    Brush.linearGradient(listOf(NightHeroStart, NightHeroEnd))
+    Brush.linearGradient(
+        0f to NightHeroStart,
+        0.48f to NightHeroMid,
+        0.84f to Terracotta,
+        1f to NightHeroEnd
+    )
 } else {
-    Brush.linearGradient(listOf(ForestDeep, Forest, Moss))
+    Brush.linearGradient(
+        0f to Aubergine,
+        0.44f to HeroWarmMid,
+        0.8f to Terracotta,
+        1f to SunGold
+    )
 }
 
 @Composable

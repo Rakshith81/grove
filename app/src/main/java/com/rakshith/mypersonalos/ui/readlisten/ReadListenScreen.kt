@@ -231,7 +231,7 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onOpenMenu) {
-                        Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                        Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
                     }
                 },
                 actions = {

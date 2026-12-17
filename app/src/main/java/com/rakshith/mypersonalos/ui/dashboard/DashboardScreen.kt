@@ -367,7 +367,7 @@ private fun DashboardHeader(
     val hour = LocalTime.now().hour
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         IconButton(onClick = onOpenMenu) {
-            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
         }
         Column(Modifier.weight(1f)) {
             Text(

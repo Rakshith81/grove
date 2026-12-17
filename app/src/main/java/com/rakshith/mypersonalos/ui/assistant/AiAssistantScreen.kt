@@ -96,7 +96,7 @@ fun AiAssistantScreen(
                 navigationIcon = {
                     when {
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
                         }
                         onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")

@@ -107,7 +107,7 @@ fun HealthScreen(
                             Icon(Icons.Default.ChevronLeft, contentDescription = "Back to workout")
                         }
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
                         }
                     }
                 },

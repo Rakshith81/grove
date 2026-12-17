@@ -2,29 +2,29 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="app_background">#FFF6F2EA</color>
-    <color name="app_forest">#FF3E5236</color>
-    <color name="app_forest_deep">#FF2A3A24</color>
+    <color name="app_background">#FFFFFDFB</color>
+    <color name="app_accent">#FFB84A32</color>
+    <color name="app_accent_deep">#FF2A1730</color>
 
-    <!-- Grove widget palette (light) -->
-    <color name="widget_surface">#FFFFFCF6</color>
-    <color name="widget_surface_alt">#FFF6F2EA</color>
-    <color name="widget_line">#FFE2DACA</color>
-    <color name="widget_ink">#FF201E19</color>
-    <color name="widget_ink_muted">#FF8A8374</color>
-    <color name="widget_accent">#FF3E5236</color>
-    <color name="widget_on_accent">#FFFFF9EF</color>
-    <color name="widget_accent_soft">#FFE1EAD6</color>
-    <color name="widget_expense">#FF9A6042</color>
-    <color name="widget_check_bg">#FFE1EAD6</color>
-    <color name="widget_check_text">#FF2A3A24</color>
+    <!-- Aranya widget palette (light): warm paper + terracotta -->
+    <color name="widget_surface">#FFFFFFFF</color>
+    <color name="widget_surface_alt">#FFFAF3EF</color>
+    <color name="widget_line">#FFEDE3E0</color>
+    <color name="widget_ink">#FF1F1620</color>
+    <color name="widget_ink_muted">#FF6A5C65</color>
+    <color name="widget_accent">#FFB84A32</color>
+    <color name="widget_on_accent">#FFFFF8F4</color>
+    <color name="widget_accent_soft">#FFFFE6DD</color>
+    <color name="widget_expense">#FFB84A32</color>
+    <color name="widget_check_bg">#FFFFE6DD</color>
+    <color name="widget_check_text">#FFB84A32</color>
 
-    <!-- Hero widgets always sit on a deep forest gradient -->
-    <color name="widget_hero_text">#FFFFF9EF</color>
-    <color name="widget_hero_muted">#FFD8E0CC</color>
-    <color name="widget_hero_sage">#FFB6CB9F</color>
-    <color name="widget_hero_income">#FFB7D3A4</color>
-    <color name="widget_hero_expense">#FFE0B396</color>
-    <color name="widget_hero_tint">#33FFF9EF</color>
-    <color name="widget_hero_tint_soft">#1AFFF9EF</color>
+    <!-- Hero widgets always sit on a warm aubergine-to-terracotta gradient -->
+    <color name="widget_hero_text">#FFFFF7EF</color>
+    <color name="widget_hero_muted">#FFF3D1C9</color>
+    <color name="widget_hero_sage">#FFFFD58A</color>
+    <color name="widget_hero_income">#FFC9C3FF</color>
+    <color name="widget_hero_expense">#FFFFC1B5</color>
+    <color name="widget_hero_tint">#33FFF7EF</color>
+    <color name="widget_hero_tint_soft">#1AFFF7EF</color>
 </resources>

@@ -176,7 +176,7 @@ fun MoneyManagerScreen(
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to overview")
                         }
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
                         }
                         onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ChevronLeft, contentDescription = "Back")
@@ -191,7 +191,7 @@ fun MoneyManagerScreen(
                 MoneySection.OVERVIEW, MoneySection.ACTIVITY -> ExtendedFloatingActionButton(
                     onClick = { openNewEntry(false) },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Add entry") }
+                    text = { Text("Add expense") }
                 )
                 MoneySection.BUDGET -> ExtendedFloatingActionButton(
                     onClick = { budgetCategory = null; showBudgetDialog = true },
@@ -248,10 +248,11 @@ fun MoneyManagerScreen(
     }
 
     if (showEntryDialog || editingTransaction != null) {
-        AddTransactionDialog(
+        QuickAddTransactionSheet(
             initialIncome = editingTransaction?.isIncome ?: entryIncome,
             initialTransaction = editingTransaction,
             initialDateMillis = initialDateMillis,
+            categorySuggestions = { income -> viewModel.suggestedCategories(income) },
             onDismiss = { showEntryDialog = false; editingTransaction = null },
             onSave = { title, amount, category, income, dateMillis, note ->
                 val existing = editingTransaction
@@ -1389,7 +1390,8 @@ private fun TransactionRow(
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "${entry.category} · ${humanDate(entry.dateMillis)}",
+                    if (entry.category.equals(entry.title, ignoreCase = true)) humanDate(entry.dateMillis)
+                    else "${entry.category} · ${humanDate(entry.dateMillis)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

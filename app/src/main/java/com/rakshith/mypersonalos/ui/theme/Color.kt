@@ -3,55 +3,57 @@ package com.rakshith.mypersonalos.ui.theme
 import androidx.compose.ui.graphics.Color
 
 /*
- * Grove 1.3 palette — a warm editorial system.
+ * Aranya — Warm Paper & Terracotta.
  *
- * Porcelain paper, bark ink and a deep forest accent carry the interface.
- * Surfaces step through subtle warm tints instead of heavy shadows, and the
- * accents stay low-saturation: moss, clay, ochre and dried plum. There is no
- * bright primary blue or red anywhere in the product.
+ * One calm palette: warm paper surfaces, aubergine ink and a single
+ * terracotta signature. Indigo, ochre and dusty blue appear only as
+ * semantic data colours, never as decoration. No green anywhere.
  */
 
-// Light neutrals — warm porcelain
-val Paper = Color(0xFFF6F2EA)
-val PaperLow = Color(0xFFFFFCF6)
-val PaperDim = Color(0xFFEDE7DA)
-val Ink = Color(0xFF201E19)
-val InkSoft = Color(0xFF575247)
-val InkMuted = Color(0xFF8A8374)
-val Line = Color(0xFFE2DACA)
+// Light neutrals — warm paper
+val Paper = Color(0xFFFFFDFB)
+val PaperLow = Color(0xFFFFFFFF)
+val PaperDim = Color(0xFFF7EFEA)
+val Ink = Color(0xFF1F1620)
+val InkSoft = Color(0xFF6A5C65)
+val InkMuted = Color(0xFF9A8C93)
+val Line = Color(0xFFEDE3E0)
 
-// Dark neutrals — forest charcoal
-val Night = Color(0xFF0F110D)
-val NightSurface = Color(0xFF171A14)
-val NightElevated = Color(0xFF1E221A)
-val NightLine = Color(0xFF333A2D)
-val NightText = Color(0xFFF0EDE4)
-val NightMuted = Color(0xFFA7A193)
+// Dark neutrals — aubergine night
+val Night = Color(0xFF120E16)
+val NightSurface = Color(0xFF18131F)
+val NightElevated = Color(0xFF231B2C)
+val NightLine = Color(0xFF352B3E)
+val NightText = Color(0xFFF6F0F5)
+val NightMuted = Color(0xFFB9AEC4)
 
-// Brand greens
-val Forest = Color(0xFF3E5236)
-val ForestDeep = Color(0xFF2A3A24)
-val Moss = Color(0xFF5E7350)
-val Sage = Color(0xFFE1EAD6)
-val SageDeep = Color(0xFF24321C)
-val MossLight = Color(0xFFB6CB9F)
-val SageDark = Color(0xFF33452A)
+// Signature brand tones
+val Terracotta = Color(0xFFB84A32)
+val TerracottaDeep = Color(0xFF7E2D1C)
+val TerracottaLight = Color(0xFFFF9E7E)
+val TerracottaDark = Color(0xFF6A2A15)
+val ClayWash = Color(0xFFFFE6DD)
+val ClayWashDeep = Color(0xFF4E1808)
+val Aubergine = Color(0xFF2A1730)
+val SunGold = Color(0xFFD9864B)
 
-// Muted natural accents
-val IncomeInk = Color(0xFF53684A)      // moss
-val IncomeInkDark = Color(0xFFAEC69A)
-val ExpenseInk = Color(0xFF9A6042)     // clay, not red
-val ExpenseInkDark = Color(0xFFD9A587)
-val InvestmentInk = Color(0xFF6B5A6E)  // dried plum
-val InvestmentInkDark = Color(0xFFC6B7CB)
-val WarningInk = Color(0xFF967238)     // ochre
-val WarningInkDark = Color(0xFFD9BA7C)
-val SkyInk = Color(0xFF5E7366)         // stone green
-val SkyInkDark = Color(0xFFAFC4B5)
+// Semantic accents — used for meaning only, never mixed into decoration
+val IncomeInk = Color(0xFF413887)      // dusk indigo
+val IncomeInkDark = Color(0xFFB9B2FF)
+val ExpenseInk = Color(0xFFB84A32)     // terracotta
+val ExpenseInkDark = Color(0xFFFF9E7E)
+val InvestmentInk = Color(0xFFA05F00)  // ochre
+val InvestmentInkDark = Color(0xFFF3C26B)
+val WarningInk = Color(0xFFB4581B)     // burnt orange
+val WarningInkDark = Color(0xFFF5B07C)
+val SkyInk = Color(0xFF3F6A94)         // dusty blue
+val SkyInkDark = Color(0xFFA8C4E8)
 
-// Hero and media surfaces
-val HeroText = Color(0xFFFFF9EF)
-val HeroTextMuted = Color(0xFFD8E0CC)
-val HeroLine = Color(0x33FFF9EF)
-val NightHeroStart = Color(0xFF172112)
-val NightHeroEnd = Color(0xFF3A4C31)
+// Hero surfaces — sunset over aubergine
+val HeroText = Color(0xFFFFF7EF)
+val HeroTextMuted = Color(0xFFF3D1C9)
+val HeroLine = Color(0x33FFF7EF)
+val HeroWarmMid = Color(0xFF6B2A2F)
+val NightHeroStart = Color(0xFF1E1428)
+val NightHeroMid = Color(0xFF5A2630)
+val NightHeroEnd = Color(0xFFD9864B)

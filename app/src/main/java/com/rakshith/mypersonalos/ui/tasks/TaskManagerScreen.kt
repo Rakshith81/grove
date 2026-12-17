@@ -120,8 +120,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val TaskAccent = Color(0xFF3E5236)
-private val TaskAccentDark = Color(0xFFB6CB9F)
+private val TaskAccent = Color(0xFFB84A32)
+private val TaskAccentDark = Color(0xFFFF9E7E)
 
 enum class TaskSection(val label: String, val subtitle: String, val icon: ImageVector) {
     TODAY("To-do", "Plan it · do it · close the day", Icons.Default.TaskAlt),
@@ -258,7 +258,7 @@ fun TaskManagerScreen(
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back to to-do")
                         }
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya menu")
+                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
                         }
                         onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back")
@@ -278,7 +278,7 @@ fun TaskManagerScreen(
                     }
                 },
                 containerColor = if (LocalAppDarkTheme.current) TaskAccentDark else TaskAccent,
-                contentColor = if (LocalAppDarkTheme.current) Color(0xFF172112) else Color.White,
+                contentColor = if (LocalAppDarkTheme.current) Color(0xFF4A1204) else Color(0xFFFFF8F4),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = {
                     Text(
