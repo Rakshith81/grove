@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -96,9 +95,11 @@ import com.rakshith.mypersonalos.ui.readlisten.data.ReadingItemEntity
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingRepository
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingSourceEntity
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
-import com.rakshith.mypersonalos.ui.theme.HeroText
-import com.rakshith.mypersonalos.ui.theme.HeroTextMuted
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import com.rakshith.mypersonalos.ui.theme.OnImageMuted
+import com.rakshith.mypersonalos.ui.theme.OnImageText
 import com.rakshith.mypersonalos.ui.theme.heroBrush
+import com.rakshith.mypersonalos.ui.theme.heroTextColor
 import com.rakshith.mypersonalos.widget.ReadingWidgetProvider
 import java.time.Duration
 import java.time.Instant
@@ -231,7 +232,7 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                 },
                 navigationIcon = {
                     IconButton(onClick = onOpenMenu) {
-                        Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to home")
                     }
                 },
                 actions = {
@@ -655,7 +656,7 @@ private fun FeaturedStory(
                 Icon(
                     if (item.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                     contentDescription = if (item.isSaved) "Remove from saved" else "Save story",
-                    tint = HeroText
+                    tint = OnImageText
                 )
             }
             Column(
@@ -667,13 +668,13 @@ private fun FeaturedStory(
                 Text(
                     "${item.sourceTitle.uppercase(Locale.ENGLISH)} · ${relativeTime(item.publishedAtMillis)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = HeroTextMuted,
+                    color = OnImageMuted,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     item.title,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = HeroText,
+                    color = OnImageText,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
@@ -687,7 +688,7 @@ private fun FeaturedStory(
                             topic,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                             style = MaterialTheme.typography.labelSmall,
-                            color = HeroText
+                            color = OnImageText
                         )
                     }
                 }
@@ -924,7 +925,7 @@ private fun ReadingThumbnail(
             Icon(
                 if (isPodcast) Icons.Default.Headphones else Icons.Default.AutoStories,
                 contentDescription = null,
-                tint = HeroText,
+                tint = heroTextColor(),
                 modifier = Modifier.size(24.dp)
             )
         }

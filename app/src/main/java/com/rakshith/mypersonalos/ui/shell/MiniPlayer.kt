@@ -34,16 +34,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackState
-import com.rakshith.mypersonalos.ui.theme.HeroText
-import com.rakshith.mypersonalos.ui.theme.Aubergine
-import com.rakshith.mypersonalos.ui.theme.SunGold
-import com.rakshith.mypersonalos.ui.theme.Terracotta
+import com.rakshith.mypersonalos.ui.theme.heroBrush
+import com.rakshith.mypersonalos.ui.theme.heroTextColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
@@ -56,7 +53,8 @@ fun MiniPlayerBar(
     state: PlaybackState,
     onTogglePlay: () -> Unit,
     onClose: () -> Unit,
-    onOpen: () -> Unit
+    onOpen: () -> Unit,
+    respectNavigationInset: Boolean = true
 ) {
     var positionMillis by remember { mutableLongStateOf(state.positionMillis) }
     var durationMillis by remember { mutableLongStateOf(state.durationMillis) }
@@ -76,7 +74,7 @@ fun MiniPlayerBar(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .navigationBarsPadding()
+            .then(if (respectNavigationInset) Modifier.navigationBarsPadding() else Modifier)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -96,13 +94,13 @@ fun MiniPlayerBar(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(Brush.linearGradient(listOf(Aubergine, Terracotta, SunGold))),
+                        .background(heroBrush()),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Default.GraphicEq,
                         contentDescription = null,
-                        tint = HeroText,
+                        tint = heroTextColor(),
                         modifier = Modifier.size(20.dp)
                     )
                 }

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.ReceiptLong
@@ -176,7 +175,7 @@ fun MoneyManagerScreen(
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to overview")
                         }
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to home")
                         }
                         onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ChevronLeft, contentDescription = "Back")

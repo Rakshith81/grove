@@ -3,10 +3,8 @@ package com.rakshith.mypersonalos
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,9 +12,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -34,23 +30,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rakshith.mypersonalos.ui.assistant.AiAssistantScreen
 import com.rakshith.mypersonalos.ui.assistant.AiAssistantViewModel
@@ -67,7 +58,6 @@ import com.rakshith.mypersonalos.ui.readlisten.data.ReadingDefaults
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingRepository
 import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
 import com.rakshith.mypersonalos.ui.settings.SettingsScreen
-import com.rakshith.mypersonalos.ui.shell.GroveIndexOverlay
 import com.rakshith.mypersonalos.ui.shell.MiniPlayerBar
 import com.rakshith.mypersonalos.ui.tasks.Task
 import com.rakshith.mypersonalos.ui.tasks.TaskManagerScreen
@@ -128,26 +118,16 @@ class MainActivity : ComponentActivity() {
                     ReadingRecommendations.dailyBrief(readingItems, ReadingDefaults.defaultTopics)
                 }
                 val playback by PlaybackManager.state.collectAsState()
-                val versionName = remember {
-                    runCatching {
-                        this@MainActivity.packageManager
-                            .getPackageInfo(this@MainActivity.packageName, 0).versionName
-                    }.getOrNull().orEmpty().ifBlank { "1.4.0" }
-                }
 
-                val navBackStackEntry by navController.currentBackStackEntryAsState()
-                val currentRoute = navBackStackEntry?.destination?.route
                 var requestedTaskSection by remember { mutableStateOf(TaskSection.TODAY) }
                 var taskSectionRequestId by remember { mutableIntStateOf(0) }
                 var moneyQuickAdd by remember { mutableStateOf<MoneyQuickAdd?>(null) }
                 var taskQuickAdd by remember { mutableStateOf(false) }
-                var indexOpen by remember { mutableStateOf(false) }
-
-                val openIndex: () -> Unit = { indexOpen = true }
 
                 val openTopLevel: (Screen) -> Unit = { screen ->
                     navController.navigateTopLevel(screen.route)
                 }
+                val goHome: () -> Unit = { openTopLevel(Screen.Home) }
 
                 val openTasksSection: (TaskSection) -> Unit = { section ->
                     requestedTaskSection = section
@@ -208,48 +188,20 @@ class MainActivity : ComponentActivity() {
                     readingRepository.ensureSeeded()
                 }
 
-                BackHandler(enabled = indexOpen) { indexOpen = false }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(indexOpen) {
-                            // A left-edge swipe pulls the full-screen Index in.
-                            val edgeZone = 22.dp.toPx()
-                            val threshold = 64.dp.toPx()
-                            var edgeStart = Float.MAX_VALUE
-                            var pulled = 0f
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset -> edgeStart = offset.x; pulled = 0f },
-                                onDragEnd = { edgeStart = Float.MAX_VALUE; pulled = 0f },
-                                onDragCancel = { edgeStart = Float.MAX_VALUE; pulled = 0f },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    if (!indexOpen && edgeStart <= edgeZone && dragAmount > 0f) {
-                                        pulled += dragAmount
-                                        if (pulled >= threshold) {
-                                            pulled = 0f
-                                            edgeStart = Float.MAX_VALUE
-                                            indexOpen = true
-                                        }
-                                    }
-                                }
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    bottomBar = {
+                        if (playback.mediaId != null) {
+                            MiniPlayerBar(
+                                state = playback,
+                                onTogglePlay = { PlaybackManager.togglePlayPause() },
+                                onClose = { PlaybackManager.stop() },
+                                onOpen = { openTopLevel(Screen.ReadListen) }
                             )
                         }
-                ) {
-                    Scaffold(
-                        modifier = Modifier.fillMaxSize(),
-                        containerColor = MaterialTheme.colorScheme.background,
-                        bottomBar = {
-                            if (playback.mediaId != null) {
-                                MiniPlayerBar(
-                                    state = playback,
-                                    onTogglePlay = { PlaybackManager.togglePlayPause() },
-                                    onClose = { PlaybackManager.stop() },
-                                    onOpen = { openTopLevel(Screen.ReadListen) }
-                                )
-                            }
-                        }
-                    ) { innerPadding ->
+                    }
+                ) { innerPadding ->
                         NavHost(
                             navController = navController,
                             startDestination = Screen.Home.route,
@@ -301,10 +253,10 @@ class MainActivity : ComponentActivity() {
                                         preferences.balanceHidden = balanceHidden
                                     },
                                     onToggleTask = { taskViewModel.toggleTaskCompletion(it) },
-                                    onOpenMenu = openIndex,
                                     onNavigateToMoney = { openTopLevel(Screen.Money) },
                                     onNavigateToTasks = { openTasksSection(TaskSection.TODAY) },
                                     onNavigateToHabits = { openTasksSection(TaskSection.HABITS) },
+                                    onNavigateToFitness = { openTopLevel(Screen.Fitness) },
                                     onNavigateToAssistant = { openTopLevel(Screen.Assistant) },
                                     onNavigateToReadListen = { openTopLevel(Screen.ReadListen) },
                                     onNavigateToSettings = {
@@ -328,7 +280,7 @@ class MainActivity : ComponentActivity() {
                             }
 
                             composable(Screen.ReadListen.route) {
-                                ReadListenScreen(onOpenMenu = openIndex)
+                                ReadListenScreen(onOpenMenu = goHome)
                             }
 
                             composable(Screen.Money.route) {
@@ -336,7 +288,7 @@ class MainActivity : ComponentActivity() {
                                     viewModel = moneyViewModel,
                                     quickAdd = moneyQuickAdd,
                                     onQuickAddConsumed = { moneyQuickAdd = null },
-                                    onOpenMenu = openIndex
+                                    onOpenMenu = goHome
                                 )
                             }
 
@@ -347,14 +299,14 @@ class MainActivity : ComponentActivity() {
                                     sectionRequestId = taskSectionRequestId,
                                     openAddRequest = taskQuickAdd,
                                     onOpenAddConsumed = { taskQuickAdd = false },
-                                    onOpenMenu = openIndex
+                                    onOpenMenu = goHome
                                 )
                             }
 
                             composable(Screen.Fitness.route) {
                                 HealthScreen(
                                     viewModel = healthViewModel,
-                                    onOpenMenu = openIndex
+                                    onOpenMenu = goHome
                                 )
                             }
 
@@ -363,7 +315,7 @@ class MainActivity : ComponentActivity() {
                                     viewModel = assistantViewModel,
                                     taskViewModel = taskViewModel,
                                     moneyViewModel = moneyViewModel,
-                                    onOpenMenu = openIndex
+                                    onOpenMenu = goHome
                                 )
                             }
 
@@ -412,24 +364,6 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-
-                    AnimatedVisibility(
-                        visible = indexOpen,
-                        enter = fadeIn(tween(220)) + slideInHorizontally(tween(300)) { -it / 5 },
-                        exit = fadeOut(tween(160)) + slideOutHorizontally(tween(220)) { -it / 8 }
-                    ) {
-                        GroveIndexOverlay(
-                            currentRoute = currentRoute,
-                            displayName = displayName,
-                            versionName = versionName,
-                            onNavigate = { route ->
-                                indexOpen = false
-                                onRouteRequest(route)
-                            },
-                            onDismiss = { indexOpen = false }
-                        )
-                    }
-                }
             }
         }
     }

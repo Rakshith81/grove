@@ -6,7 +6,7 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Warm paper field for the Aranya wordmark icon. -->
+    <!-- Warm ivory field for the Aranya wordmark icon. -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
@@ -15,8 +15,8 @@
                 android:startX="0"
                 android:startY="0"
                 android:type="linear">
-                <item android:color="#FFFFF9F4" android:offset="0.0" />
-                <item android:color="#FFFBEEE6" android:offset="1.0" />
+                <item android:color="#FFFFFDFB" android:offset="0.0" />
+                <item android:color="#FFF6E6DA" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
@@ -29,8 +29,8 @@
                 android:centerY="37"
                 android:gradientRadius="18"
                 android:type="radial">
-                <item android:color="#99F7D9CC" android:offset="0.0" />
-                <item android:color="#00F7D9CC" android:offset="1.0" />
+                <item android:color="#66F2DCCE" android:offset="0.0" />
+                <item android:color="#00F2DCCE" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

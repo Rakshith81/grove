@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForwardIos
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBackIosNew
@@ -42,7 +43,6 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.EventRepeat
 import androidx.compose.material.icons.filled.LocalFireDepartment
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Search
@@ -120,8 +120,8 @@ import java.time.format.TextStyle
 import java.util.Locale
 import kotlinx.coroutines.launch
 
-private val TaskAccent = Color(0xFFB84A32)
-private val TaskAccentDark = Color(0xFFFF9E7E)
+private val TaskAccent = Color(0xFFB0563B)
+private val TaskAccentDark = Color(0xFFEAA58D)
 
 enum class TaskSection(val label: String, val subtitle: String, val icon: ImageVector) {
     TODAY("To-do", "Plan it · do it · close the day", Icons.Default.TaskAlt),
@@ -258,7 +258,7 @@ fun TaskManagerScreen(
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back to to-do")
                         }
                         onOpenMenu != null -> IconButton(onClick = onOpenMenu) {
-                            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to home")
                         }
                         onBackClick != null -> IconButton(onClick = onBackClick) {
                             Icon(Icons.Default.ArrowBackIosNew, contentDescription = "Back")
@@ -278,7 +278,7 @@ fun TaskManagerScreen(
                     }
                 },
                 containerColor = if (LocalAppDarkTheme.current) TaskAccentDark else TaskAccent,
-                contentColor = if (LocalAppDarkTheme.current) Color(0xFF4A1204) else Color(0xFFFFF8F4),
+                contentColor = if (LocalAppDarkTheme.current) Color(0xFF3A1A0E) else Color(0xFFFFFFFF),
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = {
                     Text(

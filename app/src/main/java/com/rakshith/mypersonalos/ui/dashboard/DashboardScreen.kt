@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
@@ -26,10 +27,10 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TrendingDown
 import androidx.compose.material.icons.filled.TrendingUp
@@ -51,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,17 +72,14 @@ import com.rakshith.mypersonalos.ui.money.DailySpend
 import com.rakshith.mypersonalos.ui.money.Transaction
 import com.rakshith.mypersonalos.ui.tasks.Priority
 import com.rakshith.mypersonalos.ui.tasks.Task
-import com.rakshith.mypersonalos.ui.theme.ExpenseInkDark
-import com.rakshith.mypersonalos.ui.theme.HeroLine
-import com.rakshith.mypersonalos.ui.theme.HeroText
-import com.rakshith.mypersonalos.ui.theme.HeroTextMuted
-import com.rakshith.mypersonalos.ui.theme.IncomeInkDark
-import com.rakshith.mypersonalos.ui.theme.InvestmentInkDark
-import com.rakshith.mypersonalos.ui.theme.WarningInkDark
 import com.rakshith.mypersonalos.ui.theme.expenseColor
 import com.rakshith.mypersonalos.ui.theme.heroBrush
+import com.rakshith.mypersonalos.ui.theme.heroLineColor
+import com.rakshith.mypersonalos.ui.theme.heroMutedColor
+import com.rakshith.mypersonalos.ui.theme.heroTextColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
+import com.rakshith.mypersonalos.ui.theme.skyColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.LocalDate
 import java.time.LocalTime
@@ -103,9 +102,9 @@ fun DashboardScreen(
     balanceHidden: Boolean,
     onToggleBalance: () -> Unit,
     onToggleTask: (Task) -> Unit,
-    onOpenMenu: () -> Unit,
     onNavigateToMoney: () -> Unit,
     onNavigateToTasks: () -> Unit,
+    onNavigateToFitness: () -> Unit,
     onNavigateToAssistant: () -> Unit,
     onNavigateToReadListen: () -> Unit,
     onNavigateToSettings: () -> Unit,
@@ -129,7 +128,6 @@ fun DashboardScreen(
         item {
             DashboardHeader(
                 displayName = displayName,
-                onOpenMenu = onOpenMenu,
                 onOpenSettings = onNavigateToSettings
             )
         }
@@ -157,39 +155,83 @@ fun DashboardScreen(
 
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                QuickAction(
+                QuickAddChip(
                     icon = Icons.Default.ArrowUpward,
                     label = "Expense",
                     tint = expenseColor(),
                     onClick = onAddExpense,
                     modifier = Modifier.weight(1f)
                 )
-                QuickAction(
+                QuickAddChip(
                     icon = Icons.Default.ArrowDownward,
                     label = "Income",
                     tint = incomeColor(),
                     onClick = onAddIncome,
                     modifier = Modifier.weight(1f)
                 )
-                QuickAction(
+                QuickAddChip(
                     icon = Icons.Default.Add,
                     label = "Task",
                     tint = MaterialTheme.colorScheme.primary,
                     onClick = onAddTask,
                     modifier = Modifier.weight(1f)
                 )
-                QuickAction(
-                    icon = Icons.Default.AutoAwesome,
-                    label = "Ask AI",
-                    tint = MaterialTheme.colorScheme.tertiary,
-                    onClick = onNavigateToAssistant,
-                    modifier = Modifier.weight(1f)
-                )
             }
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader(title = "Your spaces")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SpaceTile(
+                        icon = Icons.Default.Checklist,
+                        label = "Tasks",
+                        hint = "Plan & habits",
+                        tint = MaterialTheme.colorScheme.primary,
+                        onClick = onNavigateToTasks,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpaceTile(
+                        icon = Icons.Default.FitnessCenter,
+                        label = "Fitness",
+                        hint = "Body & meals",
+                        tint = skyColor(),
+                        onClick = onNavigateToFitness,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SpaceTile(
+                        icon = Icons.Default.AutoAwesome,
+                        label = "Assistant",
+                        hint = "Ask & reflect",
+                        tint = investmentColor(),
+                        onClick = onNavigateToAssistant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    SpaceTile(
+                        icon = Icons.Default.Settings,
+                        label = "Settings",
+                        hint = "Theme & backup",
+                        tint = MaterialTheme.colorScheme.secondary,
+                        onClick = onNavigateToSettings,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -241,7 +283,10 @@ fun DashboardScreen(
 
         if (habits.isNotEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Habits today", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -283,7 +328,10 @@ fun DashboardScreen(
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -324,7 +372,10 @@ fun DashboardScreen(
         }
         if (transactions.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
                     EmptyState(
                         icon = Icons.Default.AccountBalanceWallet,
                         title = "Your money story starts here",
@@ -361,14 +412,10 @@ fun DashboardScreen(
 @Composable
 private fun DashboardHeader(
     displayName: String,
-    onOpenMenu: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val hour = LocalTime.now().hour
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        IconButton(onClick = onOpenMenu) {
-            Icon(Icons.Default.Menu, contentDescription = "Open Aranya index")
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f)) {
             Text(
                 "${greetingForHour(hour)},",
@@ -414,11 +461,14 @@ private fun BalanceHero(
     onToggleHidden: () -> Unit,
     onOpenMoney: () -> Unit
 ) {
+    val heroInk = heroTextColor()
+    val heroMuted = heroMutedColor()
+    val heroLine = heroLineColor()
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,
-        border = BorderStroke(1.dp, HeroLine)
+        border = BorderStroke(1.dp, heroLine)
     ) {
         Column(
             Modifier.background(heroBrush()).padding(20.dp),
@@ -429,26 +479,26 @@ private fun BalanceHero(
                     Text(
                         "NET BALANCE · THIS MONTH",
                         style = MaterialTheme.typography.labelSmall,
-                        color = HeroTextMuted
+                        color = heroMuted
                     )
                     Text(
                         "Money at a glance",
                         style = MaterialTheme.typography.bodySmall,
-                        color = HeroTextMuted
+                        color = heroMuted
                     )
                 }
                 IconButton(onClick = onToggleHidden) {
                     Icon(
                         if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                         contentDescription = if (hidden) "Show balances" else "Hide balances",
-                        tint = HeroTextMuted
+                        tint = heroMuted
                     )
                 }
             }
             Text(
                 if (hidden) "₹ ••••••" else formatMoney(netPaise),
                 style = MaterialTheme.typography.displaySmall,
-                color = HeroText,
+                color = heroInk,
                 fontWeight = FontWeight.Bold
             )
             Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
@@ -456,19 +506,19 @@ private fun BalanceHero(
                     label = "Income",
                     value = if (hidden) "••••" else formatMoney(incomePaise),
                     icon = Icons.Default.TrendingUp,
-                    tint = IncomeInkDark
+                    tint = incomeColor()
                 )
                 HeroValue(
                     label = "Expenses",
                     value = if (hidden) "••••" else formatMoney(expensePaise),
                     icon = Icons.Default.TrendingDown,
-                    tint = ExpenseInkDark
+                    tint = expenseColor()
                 )
                 HeroValue(
                     label = "Invested",
                     value = if (hidden) "••••" else formatMoney(investedPaise),
                     icon = Icons.Default.AccountBalanceWallet,
-                    tint = InvestmentInkDark
+                    tint = investmentColor()
                 )
             }
             if (budgetPaise > 0L) {
@@ -478,19 +528,19 @@ private fun BalanceHero(
                         Text(
                             if (hidden) "Budget ••••" else "${formatMoney(budgetPaise - expensePaise)} budget left",
                             style = MaterialTheme.typography.labelSmall,
-                            color = HeroTextMuted
+                            color = heroMuted
                         )
                         Text(
                             "${(progress * 100).toInt()}%",
                             style = MaterialTheme.typography.labelSmall,
-                            color = HeroText
+                            color = heroInk
                         )
                     }
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = if (progress >= 0.85f) WarningInkDark else HeroText,
-                        trackColor = HeroLine
+                        color = if (progress >= 0.85f) warningColor() else MaterialTheme.colorScheme.primary,
+                        trackColor = heroInk.copy(alpha = 0.12f)
                     )
                 }
             } else {
@@ -499,11 +549,11 @@ private fun BalanceHero(
                         "No budget set for this month",
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall,
-                        color = HeroTextMuted
+                        color = heroMuted
                     )
                     TextButton(
                         onClick = onOpenMoney,
-                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = HeroText)
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = heroInk)
                     ) {
                         Text("Open money", fontWeight = FontWeight.SemiBold)
                     }
@@ -517,14 +567,16 @@ private fun BalanceHero(
 private fun HeroValue(
     label: String,
     value: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     tint: Color
 ) {
+    val heroInk = heroTextColor()
+    val heroMuted = heroMutedColor()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
         Column {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = HeroTextMuted)
-            Text(value, style = MaterialTheme.typography.titleSmall, color = HeroText, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = heroMuted)
+            Text(value, style = MaterialTheme.typography.titleSmall, color = heroInk, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -535,46 +587,49 @@ private fun ReadListenCard(
     podcastTitle: String?,
     onClick: () -> Unit
 ) {
+    val heroInk = heroTextColor()
+    val heroMuted = heroMutedColor()
+    val heroLine = heroLineColor()
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         color = Color.Transparent,
-        border = BorderStroke(1.dp, HeroLine)
+        border = BorderStroke(1.dp, heroLine)
     ) {
         Column(
             Modifier.background(heroBrush()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = CircleShape, color = HeroLine) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)) {
                     Icon(
                         Icons.Default.AutoStories,
                         contentDescription = null,
                         modifier = Modifier.padding(8.dp).size(19.dp),
-                        tint = HeroText
+                        tint = MaterialTheme.colorScheme.primary
                     )
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
                         "READ & LISTEN",
                         style = MaterialTheme.typography.labelSmall,
-                        color = HeroTextMuted,
+                        color = heroMuted,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         "Today's brief",
                         style = MaterialTheme.typography.titleMedium,
-                        color = HeroText,
+                        color = heroInk,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = HeroTextMuted)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = heroMuted)
             }
             Text(
                 storyTitle ?: "Open your calm daily edition of English news and podcasts.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = HeroText,
+                color = heroInk,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = if (storyTitle != null) FontWeight.Medium else FontWeight.Normal
@@ -588,12 +643,12 @@ private fun ReadListenCard(
                         Icons.Default.Headphones,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = HeroTextMuted
+                        tint = heroMuted
                     )
                     Text(
                         podcastTitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = HeroTextMuted,
+                        color = heroMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -604,27 +659,82 @@ private fun ReadListenCard(
 }
 
 @Composable
-private fun QuickAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun QuickAddChip(
+    icon: ImageVector,
     label: String,
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Surface(
         onClick = onClick,
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun SpaceTile(
+    icon: ImageVector,
+    label: String,
+    hint: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 13.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.13f)) {
-                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(7.dp).size(18.dp))
+            Surface(shape = RoundedCornerShape(13.dp), color = tint.copy(alpha = 0.14f)) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = tint,
+                    modifier = Modifier.padding(9.dp).size(21.dp)
+                )
             }
-            Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    hint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -683,7 +793,8 @@ private fun RecentTransactionRow(entry: Transaction, onClick: () -> Unit) {
     val tint = if (entry.isIncome) incomeColor() else expenseColor()
     Card(
         onClick = onClick,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
