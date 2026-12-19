@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Counting Room motif: three small paper-cut coin stacks (64dp x 48dp). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Left stack -->
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="44dp"
+        android:bottom="2dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_plum" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="44dp"
+        android:bottom="9dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_accent" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="44dp"
+        android:bottom="16dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_brass" />
+        </shape>
+    </item>
+
+    <!-- Middle stack (tallest) -->
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="23dp"
+        android:bottom="2dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_plum" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="23dp"
+        android:bottom="9dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_accent" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="23dp"
+        android:bottom="16dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_plum" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="23dp"
+        android:bottom="23dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_accent" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="23dp"
+        android:bottom="30dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_brass" />
+        </shape>
+    </item>
+
+    <!-- Right stack -->
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="2dp"
+        android:bottom="2dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_accent" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="2dp"
+        android:bottom="9dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_plum" />
+        </shape>
+    </item>
+    <item
+        android:width="18dp"
+        android:height="6dp"
+        android:gravity="bottom|end"
+        android:right="2dp"
+        android:bottom="16dp">
+        <shape android:shape="oval">
+            <solid android:color="@color/widget_money_brass" />
+        </shape>
+    </item>
+</layer-list>

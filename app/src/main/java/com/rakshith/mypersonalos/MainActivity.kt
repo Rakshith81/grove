@@ -164,9 +164,7 @@ class MainActivity : ComponentActivity() {
                         normalized == "readlisten" -> openTopLevel(Screen.ReadListen)
                         normalized == "assistant" -> openTopLevel(Screen.Assistant)
                         normalized == "fitness" -> openTopLevel(Screen.Fitness)
-                        normalized == "settings" -> navController.navigate(Screen.Settings.route) {
-                            launchSingleTop = true
-                        }
+                        normalized == "settings" -> openTopLevel(Screen.Settings)
                         else -> {
                             val target = listOf(
                                 Screen.Home, Screen.ReadListen, Screen.Money, Screen.Tasks,

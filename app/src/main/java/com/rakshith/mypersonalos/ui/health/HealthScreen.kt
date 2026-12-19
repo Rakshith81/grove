@@ -14,8 +14,13 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +35,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -63,10 +69,18 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
+import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.formatMoney
-import com.rakshith.mypersonalos.ui.theme.expenseColor
-import com.rakshith.mypersonalos.ui.theme.incomeColor
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomHero
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.RoomTopBarTitle
+import com.rakshith.mypersonalos.ui.theme.roomPalette
+import com.rakshith.mypersonalos.ui.theme.roomSettle
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.LocalDate
 
@@ -85,19 +99,16 @@ fun HealthScreen(
         sectionName = HealthSection.WORKOUT.name
     }
 
+    val studio = roomPalette(Room.STUDIO)
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Fitness & Diet", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (section == HealthSection.WORKOUT) "Workout checklist · protein plan"
-                            else "Protein plan and food budget",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RoomTopBarTitle(
+                        room = Room.STUDIO,
+                        title = if (section == HealthSection.WORKOUT) "Fitness" else "Diet plan",
+                        eyebrowSuffix = if (section == HealthSection.WORKOUT) "Workout" else "Meal plan"
+                    )
                 },
                 navigationIcon = {
                     when {
@@ -113,14 +124,17 @@ fun HealthScreen(
                 },
                 actions = {
                     if (section == HealthSection.WORKOUT) {
-                        TextButton(onClick = { sectionName = HealthSection.DIET.name }) {
+                        TextButton(
+                            onClick = { sectionName = HealthSection.DIET.name },
+                            colors = ButtonDefaults.textButtonColors(contentColor = studio.altAccent)
+                        ) {
                             Icon(
                                 Icons.Default.Restaurant,
                                 contentDescription = null,
                                 modifier = Modifier.size(17.dp)
                             )
                             Spacer(Modifier.width(5.dp))
-                            Text("Diet plan")
+                            Text("Diet plan", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 },
@@ -152,52 +166,60 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
     var confirmReset by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
 
+    val studio = roomPalette(Room.STUDIO)
+    val listState = rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                "THIS WEEK",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                "${viewModel.weekDone} of ${viewModel.weekTotal} exercises done",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        TextButton(onClick = { confirmReset = true }) { Text("Reset week") }
-                    }
-                    LinearProgressIndicator(
-                        progress = {
-                            if (viewModel.weekTotal == 0) 0f
-                            else viewModel.weekDone.toFloat() / viewModel.weekTotal
-                        },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+            RoomHero(room = Room.STUDIO, settleModifier = Modifier.roomSettle(listState)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "THIS WEEK",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = studio.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "${viewModel.weekDone} of ${viewModel.weekTotal} exercises done",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
                         Text(
                             "Checks clear automatically every Monday",
-                            modifier = Modifier.weight(1f),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        TextButton(onClick = { confirmRestore = true }) { Text("Restore plan") }
                     }
+                    RoomGlyphBadge(RoomGlyphs.health, size = 38.dp, tintOverride = studio.accent)
+                }
+                LinearProgressIndicator(
+                    progress = {
+                        if (viewModel.weekTotal == 0) 0f
+                        else viewModel.weekDone.toFloat() / viewModel.weekTotal
+                    },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    color = studio.accent,
+                    trackColor = studio.accent.copy(alpha = 0.12f)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { confirmReset = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) { Text("Reset week", color = studio.accent, fontWeight = FontWeight.SemiBold) }
+                    TextButton(
+                        onClick = { confirmRestore = true },
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) { Text("Restore plan", color = studio.accent, fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
@@ -212,11 +234,20 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        Modifier
+                            .padding(end = 9.dp)
+                            .width(4.dp)
+                            .height(34.dp)
+                            .clip(CircleShape)
+                            .background(studio.accent.copy(alpha = 0.85f))
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             "DAY ${day.index}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = studio.accent,
+                            fontWeight = FontWeight.Bold
                         )
                         Text(
                             day.title,
@@ -236,16 +267,17 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                             showExerciseDialog = true
                         }
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = studio.accent)
                         Spacer(Modifier.width(4.dp))
-                        Text("Add")
+                        Text("Add", color = studio.accent, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
 
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, studio.accent.copy(alpha = 0.14f))
                 ) {
                     if (dayExercises.isEmpty()) {
                         Text(
@@ -352,14 +384,23 @@ private fun ExerciseRow(
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val studio = roomPalette(Room.STUDIO)
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .width(4.dp)
+                .height(32.dp)
+                .clip(CircleShape)
+                .background(if (done) studio.accent else studio.accent.copy(alpha = 0.35f))
+        )
         Checkbox(
             checked = done,
             onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+            colors = CheckboxDefaults.colors(checkedColor = studio.accent)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -501,64 +542,75 @@ private fun DietTab(viewModel: HealthViewModel) {
         mutableStateOf("$target" + "g protein under " + formatMoney(budget))
     }
 
+    val studio = roomPalette(Room.STUDIO)
+    val kitchen = studio.altAccent
+    val listState = rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.extraLarge,
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            RoomHero(room = Room.STUDIO, settleModifier = Modifier.roomSettle(listState)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            "PROTEIN TODAY",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = kitchen,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Row(verticalAlignment = Alignment.Bottom) {
                             Text(
-                                "PROTEIN TODAY",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                "$protein g",
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold
                             )
-                            Row(verticalAlignment = Alignment.Bottom) {
-                                Text(
-                                    "$protein g",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    "  of $target g target",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp)
-                                )
-                            }
+                            Text(
+                                " of $target g target",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp)
+                            )
                         }
-                        TextButton(onClick = { showTargets = true }) { Text("Targets") }
+                        Text(
+                            "Tick each meal as you eat it. The checklist starts fresh every day.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
-                    LinearProgressIndicator(
-                        progress = { if (target <= 0) 0f else (protein.toFloat() / target).coerceIn(0f, 1f) },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = if (protein >= target) incomeColor() else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    Text(
-                        "Tick each meal as you eat it. The checklist starts fresh every day.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showTargets = true }) {
+                        Text("Targets", color = kitchen, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { if (target <= 0) 0f else (protein.toFloat() / target).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    color = if (target > 0 && protein >= target) studio.accent else kitchen,
+                    trackColor = kitchen.copy(alpha = 0.12f)
+                )
+            }
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = studio.altSoft),
+                border = BorderStroke(1.dp, kitchen.copy(alpha = 0.2f))
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "FOOD BUDGET",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = kitchen,
+                                fontWeight = FontWeight.Bold
                             )
                             Text(
                                 "${formatMoney(plannedCost)} estimated / month",
-                                style = MaterialTheme.typography.titleSmall,
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
@@ -567,15 +619,23 @@ private fun DietTab(viewModel: HealthViewModel) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        Surface(shape = MaterialTheme.shapes.medium, color = kitchen.copy(alpha = 0.13f)) {
+                            Icon(
+                                Icons.Default.Restaurant,
+                                contentDescription = null,
+                                tint = kitchen,
+                                modifier = Modifier.padding(8.dp).size(20.dp)
+                            )
+                        }
                     }
                     LinearProgressIndicator(
                         progress = {
                             if (budget <= 0L) 0f
                             else (plannedCost.toFloat() / budget).coerceIn(0f, 1f)
                         },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
-                        color = if (budget > 0 && plannedCost > budget) warningColor() else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                        color = if (budget > 0 && plannedCost > budget) warningColor() else kitchen,
+                        trackColor = kitchen.copy(alpha = 0.12f)
                     )
                     if (budget > 0L && plannedCost > budget) {
                         Text(
@@ -589,32 +649,32 @@ private fun DietTab(viewModel: HealthViewModel) {
         }
 
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Today's meals",
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-                TextButton(onClick = {
+            RoomSectionHeader(
+                title = "Today's meals",
+                room = Room.STUDIO,
+                actionLabel = "Add meal",
+                onAction = {
                     editingMeal = null
                     showMealDialog = true
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Add meal")
                 }
-            }
+            )
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, kitchen.copy(alpha = 0.16f))
+            ) {
                 if (viewModel.meals.isEmpty()) {
-                    Text(
-                        "No meals yet. Add one or build a plan below.",
-                        modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_fitness,
+                        title = "No meals yet",
+                        message = "Add one or build a plan below.",
+                        actionLabel = "Add meal",
+                        onAction = {
+                            editingMeal = null
+                            showMealDialog = true
+                        }
                     )
                 } else {
                     Column {
@@ -642,17 +702,20 @@ private fun DietTab(viewModel: HealthViewModel) {
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, kitchen.copy(alpha = 0.14f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
                             shape = MaterialTheme.shapes.medium,
-                            color = MaterialTheme.colorScheme.surfaceVariant
+                            color = kitchen.copy(alpha = 0.13f)
                         ) {
                             Icon(
                                 Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = kitchen,
                                 modifier = Modifier.padding(8.dp).size(18.dp)
                             )
                         }
@@ -686,9 +749,16 @@ private fun DietTab(viewModel: HealthViewModel) {
                             onClick = {
                                 val targets = parsePlanRequest(request, target, budget)
                                 plan = buildDietPlan(targets.proteinGrams, targets.monthlyBudgetPaise)
-                            }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = kitchen,
+                                contentColor = studio.altOnAccent
+                            )
                         ) { Text("Build plan") }
-                        TextButton(onClick = { plan = buildDietPlan(target, budget) }) { Text("Use current targets") }
+                        TextButton(
+                            onClick = { plan = buildDietPlan(target, budget) },
+                            colors = ButtonDefaults.textButtonColors(contentColor = kitchen)
+                        ) { Text("Use current targets") }
                     }
                     plan?.let { result ->
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -708,8 +778,8 @@ private fun DietTab(viewModel: HealthViewModel) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     "${meal.proteinGrams}g",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = incomeColor(),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                    color = kitchen,
                                     modifier = Modifier.width(30.dp)
                                 )
                                 Column(Modifier.weight(1f)) {
@@ -723,16 +793,26 @@ private fun DietTab(viewModel: HealthViewModel) {
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Button(onClick = {
-                                viewModel.applyPlan(result)
-                                plan = null
-                            }) { Text("Apply to checklist") }
-                            TextButton(onClick = { plan = null }) { Text("Discard") }
+                            Button(
+                                onClick = {
+                                    viewModel.applyPlan(result)
+                                    plan = null
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = kitchen,
+                                    contentColor = studio.altOnAccent
+                                )
+                            ) { Text("Apply to checklist") }
+                            TextButton(
+                                onClick = { plan = null },
+                                colors = ButtonDefaults.textButtonColors(contentColor = kitchen)
+                            ) { Text("Discard") }
                         }
                     }
                     TextButton(
                         onClick = { confirmRestore = true },
-                        modifier = Modifier.align(Alignment.Start)
+                        modifier = Modifier.align(Alignment.Start),
+                        colors = ButtonDefaults.textButtonColors(contentColor = kitchen)
                     ) { Text("Restore default 68g plan") }
                 }
             }
@@ -811,14 +891,23 @@ private fun MealRow(
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val kitchen = roomPalette(Room.STUDIO).altAccent
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .width(4.dp)
+                .height(32.dp)
+                .clip(CircleShape)
+                .background(if (done) kitchen else kitchen.copy(alpha = 0.35f))
+        )
         Checkbox(
             checked = done,
             onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+            colors = CheckboxDefaults.colors(checkedColor = kitchen)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -835,8 +924,8 @@ private fun MealRow(
             )
             Text(
                 "${meal.proteinGrams} g protein · ${formatMoney(meal.costPaise)} / day",
-                style = MaterialTheme.typography.labelSmall,
-                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else incomeColor()
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else kitchen
             )
         }
         Box {

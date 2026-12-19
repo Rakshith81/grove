@@ -1,6 +1,7 @@
 package com.rakshith.mypersonalos.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,15 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rakshith.mypersonalos.ui.common.EmptyState
+import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.common.MiniBarChart
 import com.rakshith.mypersonalos.ui.common.ProgressRing
-import com.rakshith.mypersonalos.ui.common.SectionHeader
-import com.rakshith.mypersonalos.ui.common.categoryVisual
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import com.rakshith.mypersonalos.ui.common.formatSignedMoney
 import com.rakshith.mypersonalos.ui.common.greetingForHour
@@ -72,14 +73,24 @@ import com.rakshith.mypersonalos.ui.money.DailySpend
 import com.rakshith.mypersonalos.ui.money.Transaction
 import com.rakshith.mypersonalos.ui.tasks.Priority
 import com.rakshith.mypersonalos.ui.tasks.Task
+import com.rakshith.mypersonalos.ui.theme.GlyphTone
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomMiniArt
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.categoryGlyph
+import com.rakshith.mypersonalos.ui.theme.eyebrow
 import com.rakshith.mypersonalos.ui.theme.expenseColor
+import com.rakshith.mypersonalos.ui.theme.glyphToneColor
 import com.rakshith.mypersonalos.ui.theme.heroBrush
 import com.rakshith.mypersonalos.ui.theme.heroLineColor
 import com.rakshith.mypersonalos.ui.theme.heroMutedColor
 import com.rakshith.mypersonalos.ui.theme.heroTextColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
-import com.rakshith.mypersonalos.ui.theme.skyColor
+import com.rakshith.mypersonalos.ui.theme.roomPalette
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.LocalDate
 import java.time.LocalTime
@@ -172,7 +183,7 @@ fun DashboardScreen(
                 QuickAddChip(
                     icon = Icons.Default.Add,
                     label = "Task",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = roomPalette(Room.LIBRARY).accent,
                     onClick = onAddTask,
                     modifier = Modifier.weight(1f)
                 )
@@ -181,24 +192,20 @@ fun DashboardScreen(
 
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionHeader(title = "Your spaces")
+                RoomSectionHeader(title = "Your spaces", room = Room.HALLWAY)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SpaceTile(
-                        icon = Icons.Default.Checklist,
+                        room = Room.LIBRARY,
                         label = "Tasks",
-                        hint = "Plan & habits",
-                        tint = MaterialTheme.colorScheme.primary,
                         onClick = onNavigateToTasks,
                         modifier = Modifier.weight(1f)
                     )
                     SpaceTile(
-                        icon = Icons.Default.FitnessCenter,
+                        room = Room.STUDIO,
                         label = "Fitness",
-                        hint = "Body & meals",
-                        tint = skyColor(),
                         onClick = onNavigateToFitness,
                         modifier = Modifier.weight(1f)
                     )
@@ -208,18 +215,14 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SpaceTile(
-                        icon = Icons.Default.AutoAwesome,
+                        room = Room.DESK,
                         label = "Assistant",
-                        hint = "Ask & reflect",
-                        tint = investmentColor(),
                         onClick = onNavigateToAssistant,
                         modifier = Modifier.weight(1f)
                     )
                     SpaceTile(
-                        icon = Icons.Default.Settings,
+                        room = Room.WORKSHOP,
                         label = "Settings",
-                        hint = "Theme & backup",
-                        tint = MaterialTheme.colorScheme.secondary,
                         onClick = onNavigateToSettings,
                         modifier = Modifier.weight(1f)
                     )
@@ -228,12 +231,15 @@ fun DashboardScreen(
         }
 
         item {
+            val library = roomPalette(Room.LIBRARY)
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, library.accent.copy(alpha = 0.16f))
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        RoomGlyphBadge(RoomGlyphs.task, size = 36.dp)
+                        Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
                                 if (total == 0) "Today's plan" else if (done == total) "Day complete" else "Today's plan",
@@ -250,7 +256,7 @@ fun DashboardScreen(
                             progress = if (total == 0) 0f else done.toFloat() / total,
                             size = 46.dp,
                             strokeWidth = 5.dp,
-                            color = if (total > 0 && done == total) incomeColor() else MaterialTheme.colorScheme.primary
+                            color = if (total > 0 && done == total) library.altAccent else library.accent
                         ) {
                             Text(
                                 if (total == 0) "—" else "$done/$total",
@@ -261,8 +267,8 @@ fun DashboardScreen(
                         }
                     }
                     if (todayTasks.isEmpty()) {
-                        EmptyState(
-                            icon = Icons.Default.Checklist,
+                        RoomEmptyState(
+                            artRes = R.drawable.empty_tasks,
                             title = "Plan one small thing",
                             message = "A single clear task is enough to start the day.",
                             actionLabel = "Add a task",
@@ -272,7 +278,11 @@ fun DashboardScreen(
                         todayTasks.take(4).forEach { task ->
                             DashboardTaskRow(task = task, onToggle = { onToggleTask(task) })
                         }
-                        TextButton(onClick = onNavigateToTasks, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            onClick = onNavigateToTasks,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = library.accent)
+                        ) {
                             Text(if (total > 4) "See all $total tasks" else "Open tasks")
                             Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
@@ -283,17 +293,20 @@ fun DashboardScreen(
 
         if (habits.isNotEmpty()) {
             item {
+                val library = roomPalette(Room.LIBRARY)
                 Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, library.accent.copy(alpha = 0.16f))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            RoomGlyphBadge(RoomGlyphs.habit, size = 34.dp)
+                            Spacer(Modifier.width(10.dp))
                             Text("Habits today", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             Text(
                                 "${habits.count { it.done }} of ${habits.size}",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary
+                                color = library.altAccent
                             )
                         }
                         habits.take(4).forEach { habit ->
@@ -302,7 +315,7 @@ fun DashboardScreen(
                                     Modifier
                                         .size(9.dp)
                                         .clip(CircleShape)
-                                        .background(if (habit.done) incomeColor() else MaterialTheme.colorScheme.surfaceVariant)
+                                        .background(if (habit.done) library.altAccent else MaterialTheme.colorScheme.surfaceVariant)
                                 )
                                 Text(
                                     habit.title,
@@ -314,11 +327,15 @@ fun DashboardScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 if (habit.done) {
-                                    Text("Done", style = MaterialTheme.typography.labelSmall, color = incomeColor())
+                                    Text("Done", style = MaterialTheme.typography.labelSmall, color = library.altAccent)
                                 }
                             }
                         }
-                        TextButton(onClick = onNavigateToHabits, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            onClick = onNavigateToHabits,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = library.accent)
+                        ) {
                             Text("Open habits")
                             Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
@@ -328,9 +345,10 @@ fun DashboardScreen(
         }
 
         item {
+            val money = roomPalette(Room.MONEY)
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, money.accent.copy(alpha = 0.14f))
             ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -342,11 +360,11 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primaryContainer) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = money.soft) {
                             Icon(
                                 Icons.Default.Insights,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                tint = money.accent,
                                 modifier = Modifier.padding(8.dp).size(20.dp)
                             )
                         }
@@ -356,7 +374,7 @@ fun DashboardScreen(
                         labels = weeklyExpenses.map {
                             it.date.format(DateTimeFormatter.ofPattern("EE", Locale.getDefault())).take(2)
                         },
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = money.accent,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -364,8 +382,9 @@ fun DashboardScreen(
         }
 
         item {
-            SectionHeader(
+            RoomSectionHeader(
                 title = "Recent activity",
+                room = Room.MONEY,
                 actionLabel = if (transactions.isNotEmpty()) "See all" else null,
                 onAction = onNavigateToMoney
             )
@@ -373,11 +392,11 @@ fun DashboardScreen(
         if (transactions.isEmpty()) {
             item {
                 Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                    EmptyState(
-                        icon = Icons.Default.AccountBalanceWallet,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                ) {
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = "Your money story starts here",
                         message = "Add income and expenses manually. Nothing leaves this phone.",
                         actionLabel = "Add expense",
@@ -415,8 +434,34 @@ private fun DashboardHeader(
     onOpenSettings: () -> Unit
 ) {
     val hour = LocalTime.now().hour
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
+    val hallway = roomPalette(Room.HALLWAY)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Image(
+                painter = painterResource(R.drawable.ic_aranya_sunrise),
+                contentDescription = null,
+                modifier = Modifier.size(34.dp)
+            )
+            Text(
+                "Aranya",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(onClick = onOpenSettings) {
+                Surface(shape = CircleShape, color = hallway.soft) {
+                    Text(
+                        displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "M",
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = hallway.accent
+                    )
+                }
+            }
+        }
+        Column {
             Text(
                 "${greetingForHour(hour)},",
                 style = MaterialTheme.typography.bodyMedium,
@@ -436,17 +481,6 @@ private fun DashboardHeader(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        IconButton(onClick = onOpenSettings) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
-                Text(
-                    displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "M",
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-        }
     }
 }
 
@@ -464,6 +498,7 @@ private fun BalanceHero(
     val heroInk = heroTextColor()
     val heroMuted = heroMutedColor()
     val heroLine = heroLineColor()
+    val money = roomPalette(Room.MONEY)
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -483,10 +518,17 @@ private fun BalanceHero(
                     )
                     Text(
                         "Money at a glance",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = heroMuted
+                        style = MaterialTheme.typography.titleMedium,
+                        color = heroInk,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
+                Image(
+                    painter = painterResource(R.drawable.mini_money),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.width(76.dp).height(54.dp)
+                )
                 IconButton(onClick = onToggleHidden) {
                     Icon(
                         if (hidden) Icons.Default.VisibilityOff else Icons.Default.Visibility,
@@ -497,7 +539,7 @@ private fun BalanceHero(
             }
             Text(
                 if (hidden) "₹ ••••••" else formatMoney(netPaise),
-                style = MaterialTheme.typography.displaySmall,
+                style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
                 color = heroInk,
                 fontWeight = FontWeight.Bold
             )
@@ -539,7 +581,7 @@ private fun BalanceHero(
                     LinearProgressIndicator(
                         progress = { progress },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = if (progress >= 0.85f) warningColor() else MaterialTheme.colorScheme.primary,
+                        color = if (progress >= 0.85f) warningColor() else money.accent,
                         trackColor = heroInk.copy(alpha = 0.12f)
                     )
                 }
@@ -576,7 +618,12 @@ private fun HeroValue(
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = heroMuted)
-            Text(value, style = MaterialTheme.typography.titleSmall, color = heroInk, fontWeight = FontWeight.SemiBold)
+            Text(
+                value,
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = heroInk,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -587,49 +634,40 @@ private fun ReadListenCard(
     podcastTitle: String?,
     onClick: () -> Unit
 ) {
-    val heroInk = heroTextColor()
-    val heroMuted = heroMutedColor()
-    val heroLine = heroLineColor()
+    val nook = roomPalette(Room.NOOK)
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
-        color = Color.Transparent,
-        border = BorderStroke(1.dp, heroLine)
+        color = nook.soft,
+        border = BorderStroke(1.dp, nook.accent.copy(alpha = 0.22f))
     ) {
         Column(
-            Modifier.background(heroBrush()).padding(18.dp),
+            Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(alpha = 0.62f)) {
-                    Icon(
-                        Icons.Default.AutoStories,
-                        contentDescription = null,
-                        modifier = Modifier.padding(8.dp).size(19.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                RoomGlyphBadge(RoomGlyphs.books, size = 36.dp)
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "READ & LISTEN",
+                        "READ & LISTEN · TODAY'S BRIEF",
                         style = MaterialTheme.typography.labelSmall,
-                        color = heroMuted,
+                        color = nook.accent,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
                         "Today's brief",
                         style = MaterialTheme.typography.titleMedium,
-                        color = heroInk,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = heroMuted)
+                Icon(Icons.Default.ChevronRight, contentDescription = null, tint = nook.accent)
             }
             Text(
                 storyTitle ?: "Open your calm daily edition of English news and podcasts.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = heroInk,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 fontWeight = if (storyTitle != null) FontWeight.Medium else FontWeight.Normal
@@ -643,12 +681,12 @@ private fun ReadListenCard(
                         Icons.Default.Headphones,
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
-                        tint = heroMuted
+                        tint = nook.accent
                     )
                     Text(
                         podcastTitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = heroMuted,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -693,13 +731,12 @@ private fun QuickAddChip(
 
 @Composable
 private fun SpaceTile(
-    icon: ImageVector,
+    room: Room,
     label: String,
-    hint: String,
-    tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = roomPalette(room)
     Surface(
         onClick = onClick,
         modifier = modifier,
@@ -708,18 +745,18 @@ private fun SpaceTile(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.fillMaxWidth().padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(shape = RoundedCornerShape(13.dp), color = tint.copy(alpha = 0.14f)) {
-                Icon(
-                    icon,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.padding(9.dp).size(21.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            RoomMiniArt(
+                room = room,
+                modifier = Modifier.fillMaxWidth().height(78.dp),
+                corner = 14.dp
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
                 Text(
                     label,
                     style = MaterialTheme.typography.titleMedium,
@@ -728,9 +765,10 @@ private fun SpaceTile(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    hint,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    room.eyebrow,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = palette.accent,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -741,20 +779,28 @@ private fun SpaceTile(
 
 @Composable
 private fun DashboardTaskRow(task: Task, onToggle: () -> Unit) {
+    val library = roomPalette(Room.LIBRARY)
     val priorityTint = when (task.priority) {
-        Priority.HIGH -> expenseColor()
-        Priority.MEDIUM -> androidx.compose.material3.MaterialTheme.colorScheme.secondary
-        Priority.LOW -> incomeColor()
+        Priority.HIGH -> glyphToneColor(GlyphTone.CLAY)
+        Priority.MEDIUM -> glyphToneColor(GlyphTone.BRASS)
+        Priority.LOW -> glyphToneColor(GlyphTone.BLUE)
     }
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+        Box(
+            Modifier
+                .width(3.dp)
+                .height(28.dp)
+                .clip(CircleShape)
+                .background(priorityTint.copy(alpha = if (task.isCompleted) 0.32f else 0.9f))
+        )
         Checkbox(
             checked = task.isCompleted,
             onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(checkedColor = incomeColor())
+            colors = CheckboxDefaults.colors(checkedColor = library.accent)
         )
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
@@ -789,7 +835,7 @@ private fun DashboardTaskRow(task: Task, onToggle: () -> Unit) {
 
 @Composable
 private fun RecentTransactionRow(entry: Transaction, onClick: () -> Unit) {
-    val visual = categoryVisual(entry.category)
+    val glyph = categoryGlyph(entry.category)
     val tint = if (entry.isIncome) incomeColor() else expenseColor()
     Card(
         onClick = onClick,
@@ -801,9 +847,7 @@ private fun RecentTransactionRow(entry: Transaction, onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.medium, color = visual.tint.copy(alpha = 0.13f)) {
-                Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.padding(9.dp).size(19.dp))
-            }
+            RoomGlyphBadge(glyph, size = 38.dp)
             Column(Modifier.weight(1f)) {
                 Text(entry.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

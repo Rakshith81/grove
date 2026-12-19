@@ -3,6 +3,7 @@ package com.rakshith.mypersonalos.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,7 +79,14 @@ import androidx.compose.ui.unit.dp
 import com.rakshith.mypersonalos.ThemeMode
 import com.rakshith.mypersonalos.backup.GroveBackup
 import com.rakshith.mypersonalos.ui.common.GroveTextField
-import com.rakshith.mypersonalos.ui.common.SectionHeader
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomHero
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.RoomTopBarTitle
+import com.rakshith.mypersonalos.ui.theme.roomPalette
+import com.rakshith.mypersonalos.ui.theme.roomSettle
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -109,6 +119,8 @@ fun SettingsScreen(
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
     var backupFailed by remember { mutableStateOf(false) }
+    val workshop = roomPalette(Room.WORKSHOP)
+    val listState = rememberLazyListState()
 
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -164,14 +176,11 @@ fun SettingsScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Settings", fontWeight = FontWeight.Bold)
-                        Text(
-                            "Make it yours, then keep it private",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RoomTopBarTitle(
+                        room = Room.WORKSHOP,
+                        title = "Settings",
+                        eyebrowSuffix = "make it yours"
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
@@ -187,18 +196,53 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background
     ) { paddingValues ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(paddingValues),
             contentPadding = PaddingValues(start = 18.dp, top = 8.dp, end = 18.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            item("hero") {
+                RoomHero(
+                    room = Room.WORKSHOP,
+                    settleModifier = Modifier.roomSettle(listState)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "YOUR WORKSHOP",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = workshop.accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Make it yours, keep it private",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Your records stay on this phone. Tune, back up and check how Aranya works.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        RoomGlyphBadge(
+                            glyph = RoomGlyphs.home,
+                            size = 42.dp,
+                            tintOverride = workshop.accent
+                        )
+                    }
+                }
+            }
+
             item { ProfileCard(displayName = displayName, onDisplayNameChange = onDisplayNameChange) }
 
-            item {
-                Text("Appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
+            item { RoomSectionHeader(title = "Appearance", room = Room.WORKSHOP) }
             item { ThemeCard(themeMode = themeMode, onThemeModeChange = onThemeModeChange) }
 
-            item { SectionHeader(title = "Your data on this device") }
+            item { RoomSectionHeader(title = "Your data on this device", room = Room.WORKSHOP) }
             item {
                 DataCard(
                     transactionCount = transactionCount,
@@ -211,7 +255,7 @@ fun SettingsScreen(
                 )
             }
 
-            item { SectionHeader(title = "Backup") }
+            item { RoomSectionHeader(title = "Backup", room = Room.WORKSHOP) }
             item {
                 BackupCard(
                     status = backupStatus,
@@ -227,7 +271,7 @@ fun SettingsScreen(
                 )
             }
 
-            item { SectionHeader(title = "How this app works") }
+            item { RoomSectionHeader(title = "How this app works", room = Room.WORKSHOP) }
             item {
                 SettingsCard(
                     icon = Icons.Default.CloudOff,
@@ -278,20 +322,21 @@ fun SettingsScreen(
                 )
             }
 
-            item { SectionHeader(title = "Privacy") }
+            item { RoomSectionHeader(title = "Privacy", room = Room.WORKSHOP) }
             item {
                 Card(
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                    colors = CardDefaults.cardColors(containerColor = workshop.soft),
+                    border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary.copy(alpha = .16f)) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = workshop.accent.copy(alpha = .14f)) {
                             Icon(
                                 Icons.Default.Security,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = workshop.accent,
                                 modifier = Modifier.padding(10.dp).size(24.dp)
                             )
                         }
@@ -300,12 +345,12 @@ fun SettingsScreen(
                                 "Private by design",
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 "Your finance, task and fitness records stay in private Room databases inside this app and are never uploaded. Read & Listen only fetches the public feeds you follow; finance data never touches any network or AI service.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = .8f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -321,7 +366,7 @@ fun SettingsScreen(
                     Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = workshop.accent,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(Modifier.width(6.dp))
@@ -371,17 +416,21 @@ private fun ProfileCard(displayName: String, onDisplayNameChange: (String) -> Un
         if (changed) onDisplayNameChange(trimmed)
         focusManager.clearFocus()
     }
+    val workshop = roomPalette(Room.WORKSHOP)
 
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer) {
+                Surface(shape = CircleShape, color = workshop.soft) {
                     Text(
                         trimmed.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
                         modifier = Modifier.padding(horizontal = 15.dp, vertical = 11.dp),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = workshop.accent
                     )
                 }
                 Column(Modifier.padding(start = 12.dp).weight(1f)) {
@@ -392,7 +441,7 @@ private fun ProfileCard(displayName: String, onDisplayNameChange: (String) -> Un
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Default.Person, contentDescription = null, tint = workshop.accent)
             }
             GroveTextField(
                 value = draft,
@@ -418,7 +467,11 @@ private fun ProfileCard(displayName: String, onDisplayNameChange: (String) -> Un
 
 @Composable
 private fun ThemeCard(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val workshop = roomPalette(Room.WORKSHOP)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 "Choose how the app looks. System follows your phone's light or dark setting.",
@@ -439,9 +492,9 @@ private fun ThemeCard(themeMode: ThemeMode, onThemeModeChange: (ThemeMode) -> Un
                         label = { Text(mode.label, maxLines = 1) },
                         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp)) },
                         colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            selectedContainerColor = workshop.soft,
+                            selectedLabelColor = workshop.accent,
+                            selectedLeadingIconColor = workshop.accent
                         )
                     )
                 }
@@ -460,7 +513,11 @@ private fun DataCard(
     exerciseCount: Int,
     mealCount: Int
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val workshop = roomPalette(Room.WORKSHOP)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DataStat(Icons.Default.AccountBalanceWallet, transactionCount, "Transactions", Modifier.weight(1f))
@@ -488,18 +545,19 @@ private fun DataCard(
 
 @Composable
 private fun DataStat(icon: ImageVector, count: Int, label: String, modifier: Modifier = Modifier) {
+    val workshop = roomPalette(Room.WORKSHOP)
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant
+        color = workshop.soft
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                Icon(icon, contentDescription = null, tint = workshop.accent, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(
                     count.toString(),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -521,14 +579,18 @@ private fun BackupCard(
     onExport: () -> Unit,
     onRestore: () -> Unit
 ) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val workshop = roomPalette(Room.WORKSHOP)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Surface(shape = MaterialTheme.shapes.medium, color = workshop.soft) {
                     Icon(
                         Icons.Default.Backup,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = workshop.accent,
                         modifier = Modifier.padding(10.dp).size(22.dp)
                     )
                 }
@@ -547,10 +609,22 @@ private fun BackupCard(
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onExport, modifier = Modifier.weight(1f)) {
+                Button(
+                    onClick = onExport,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = workshop.accent,
+                        contentColor = workshop.onAccent
+                    )
+                ) {
                     Text("Export")
                 }
-                OutlinedButton(onClick = onRestore, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = onRestore,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = workshop.accent),
+                    border = BorderStroke(1.dp, workshop.accent.copy(alpha = 0.55f))
+                ) {
                     Text("Restore")
                 }
             }
@@ -567,13 +641,15 @@ private fun BackupCard(
 
 @Composable
 private fun SettingsCard(icon: ImageVector, title: String, body: String) {
+    val workshop = roomPalette(Room.WORKSHOP)
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, workshop.line.copy(alpha = 0.75f))
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.Top) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp).size(22.dp))
+            Surface(shape = MaterialTheme.shapes.medium, color = workshop.soft) {
+                Icon(icon, contentDescription = null, tint = workshop.accent, modifier = Modifier.padding(10.dp).size(22.dp))
             }
             Column(Modifier.padding(start = 12.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)

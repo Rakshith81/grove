@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -49,6 +50,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -60,6 +62,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -96,9 +99,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.rakshith.mypersonalos.ui.common.EmptyState
+import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.common.GroveTextField
-import com.rakshith.mypersonalos.ui.common.SectionHeader
 import com.rakshith.mypersonalos.ui.common.TagPill
 import com.rakshith.mypersonalos.ui.common.epochToUtcDateMillis
 import com.rakshith.mypersonalos.ui.common.formatTime
@@ -107,9 +109,19 @@ import com.rakshith.mypersonalos.ui.common.localDateToEpochMillis
 import com.rakshith.mypersonalos.ui.common.safePercent
 import com.rakshith.mypersonalos.ui.common.utcDateMillisToLocalDate
 import androidx.activity.compose.BackHandler
-import com.rakshith.mypersonalos.ui.theme.LocalAppDarkTheme
+import com.rakshith.mypersonalos.ui.theme.GlyphTone
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomHero
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.RoomTopBarTitle
 import com.rakshith.mypersonalos.ui.theme.expenseColor
+import com.rakshith.mypersonalos.ui.theme.glyphToneColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
+import com.rakshith.mypersonalos.ui.theme.roomPalette
+import com.rakshith.mypersonalos.ui.theme.roomSettle
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -237,18 +249,16 @@ fun TaskManagerScreen(
     val done = dayTasks.count { it.isCompleted }
     LaunchedEffect(viewModel.tasks.size) { viewModel.scheduleAllReminders() }
 
+    val library = roomPalette(Room.LIBRARY)
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Tasks", fontWeight = FontWeight.Bold)
-                        Text(
-                            section.subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RoomTopBarTitle(
+                        room = Room.LIBRARY,
+                        title = "Tasks",
+                        eyebrowSuffix = section.label
+                    )
                 },
                 navigationIcon = {
                     when {
@@ -277,8 +287,8 @@ fun TaskManagerScreen(
                         else -> openTaskEditor(null)
                     }
                 },
-                containerColor = if (LocalAppDarkTheme.current) TaskAccentDark else TaskAccent,
-                contentColor = if (LocalAppDarkTheme.current) Color(0xFF3A1A0E) else Color(0xFFFFFFFF),
+                containerColor = library.accent,
+                contentColor = library.onAccent,
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
                 text = {
                     Text(
@@ -519,12 +529,72 @@ private fun TodoPage(
         compareBy<Task> { it.priority.ordinal }.thenBy { it.scheduledDate }
     )
 
+    val library = roomPalette(Room.LIBRARY)
+    val listState = rememberLazyListState()
+
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item { DateHeader(selectedDate, showDatePicker = onPickDate) }
+        item {
+            val total = dayTasks.size
+            val progress = if (total == 0) 0f else done.toFloat() / total
+            RoomHero(room = Room.LIBRARY, settleModifier = Modifier.roomSettle(listState)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (selectedDate == LocalDate.now()) "TODAY'S SHELF" else shortDate(selectedDate).uppercase(Locale.getDefault()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = library.accent,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            if (total == 0) "Nothing scheduled yet"
+                            else if (pending == 0) "All $total done for today"
+                            else "$done of $total tasks complete",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    IconButton(onClick = onPickDate) {
+                        Surface(shape = MaterialTheme.shapes.medium, color = library.accent.copy(alpha = 0.13f)) {
+                            Icon(
+                                Icons.Default.CalendarMonth,
+                                contentDescription = "Change date",
+                                tint = library.accent,
+                                modifier = Modifier.padding(8.dp).size(20.dp)
+                            )
+                        }
+                    }
+                }
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
+                    color = if (total > 0 && pending == 0) library.altAccent else library.accent,
+                    trackColor = library.accent.copy(alpha = 0.12f)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(
+                        when {
+                            total == 0 -> "A clear page to plan"
+                            pending == 0 -> "Every task closed"
+                            else -> "$pending still open"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        if (total == 0) "—" else "${(done * 100) / total}%",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        fontWeight = FontWeight.Bold,
+                        color = library.accent
+                    )
+                }
+            }
+        }
         item { TaskSectionShortcuts(onOpenSection = onOpenSection) }
         item {
             DayProgress(
@@ -536,7 +606,10 @@ private fun TodoPage(
         }
         if (overdue.isNotEmpty() && selectedDate == LocalDate.now()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = library.soft),
+                    border = BorderStroke(1.dp, library.accent.copy(alpha = 0.22f))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -544,9 +617,9 @@ private fun TodoPage(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
-                            TagPill("Pick up", expenseColor())
+                            TagPill("Pick up", library.accent)
                         }
                         overdue.take(3).forEach { task ->
                             OverdueRow(task = task, onToggle = { onToggle(task) }, onClick = { onEdit(task) })
@@ -555,7 +628,7 @@ private fun TodoPage(
                             Text(
                                 "Open Calendar to see the rest.",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -581,33 +654,35 @@ private fun TodoPage(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("All", "Open", "Done").forEach { option ->
-                    FilterChip(selected = statusFilter == option, onClick = { statusFilter = option }, label = { Text(option) })
+                    FilterChip(
+                        selected = statusFilter == option,
+                        onClick = { statusFilter = option },
+                        label = { Text(option) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = library.accent.copy(alpha = 0.16f),
+                            selectedLabelColor = library.accent
+                        )
+                    )
                 }
             }
         }
         item {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    if (query.isBlank() && statusFilter == "All") {
-                        if (selectedDate == LocalDate.now()) "Today's actions" else "Actions for ${shortDate(selectedDate)}"
-                    } else {
-                        "${filtered.size} matching ${if (filtered.size == 1) "task" else "tasks"}"
-                    },
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                if (dayTasks.isNotEmpty()) TextButton(onClick = onAdd) { Text("Add") }
-            }
+            RoomSectionHeader(
+                title = if (query.isBlank() && statusFilter == "All") {
+                    if (selectedDate == LocalDate.now()) "Today's actions" else "Actions for ${shortDate(selectedDate)}"
+                } else {
+                    "${filtered.size} matching ${if (filtered.size == 1) "task" else "tasks"}"
+                },
+                room = Room.LIBRARY,
+                actionLabel = if (dayTasks.isNotEmpty()) "Add" else null,
+                onAction = if (dayTasks.isNotEmpty()) onAdd else null
+            )
         }
         if (filtered.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.TaskAlt,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_tasks,
                         title = if (query.isNotBlank() || statusFilter != "All") "Nothing here" else "A clear page",
                         message = if (query.isNotBlank() || statusFilter != "All") "Try another search or filter."
                         else "Add an action and choose the day and time that work for you.",
@@ -631,29 +706,38 @@ private fun TodoPage(
 
 @Composable
 private fun TaskSectionShortcuts(onOpenSection: (TaskSection) -> Unit) {
+    val library = roomPalette(Room.LIBRARY)
+    val sections = listOf(
+        TaskSection.CALENDAR to library.accent,
+        TaskSection.REMINDERS to library.altAccent,
+        TaskSection.HABITS to glyphToneColor(GlyphTone.CLAY),
+        TaskSection.NOTES to glyphToneColor(GlyphTone.BLUE)
+    )
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        listOf(TaskSection.CALENDAR, TaskSection.REMINDERS, TaskSection.HABITS, TaskSection.NOTES).forEach { section ->
+        sections.forEach { (section, tint) ->
             Surface(
                 onClick = { onOpenSection(section) },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
                 color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                border = BorderStroke(1.dp, tint.copy(alpha = 0.22f))
             ) {
                 Column(
                     modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        section.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
+                    Surface(shape = MaterialTheme.shapes.small, color = tint.copy(alpha = 0.13f)) {
+                        Icon(
+                            section.icon,
+                            contentDescription = null,
+                            tint = tint,
+                            modifier = Modifier.padding(6.dp).size(18.dp)
+                        )
+                    }
                     Text(
                         section.label,
                         style = MaterialTheme.typography.labelSmall,
@@ -681,9 +765,10 @@ private fun CalendarPage(
     val tasks = viewModel.tasksFor(selectedDate.toString()).sortedWith(
         compareBy<Task> { it.isCompleted }.thenBy { it.scheduledMinute ?: Int.MAX_VALUE }
     )
+    val library = roomPalette(Room.LIBRARY)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -709,14 +794,14 @@ private fun CalendarPage(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                TextButton(onClick = onAdd) { Text("Add task") }
+                TextButton(onClick = onAdd) { Text("Add task", color = library.accent, fontWeight = FontWeight.SemiBold) }
             }
         }
         if (tasks.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.CalendarMonth,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_tasks,
                         title = "Nothing on this day",
                         message = "Select another date or add a task here.",
                         actionLabel = "Add task",
@@ -762,20 +847,24 @@ private fun RemindersPage(
         }
     }
     val groupOrder = listOf("Overdue", "Today", "Tomorrow", "This week", "Later")
+    val library = roomPalette(Room.LIBRARY)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = library.soft),
+                border = BorderStroke(1.dp, library.accent.copy(alpha = 0.18f))
+            ) {
                 Row(
                     Modifier.fillMaxWidth().padding(14.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    RoomGlyphBadge(RoomGlyphs.habit.copy(tone = GlyphTone.BRASS), size = 36.dp)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("Scheduled reminders", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text(
@@ -792,15 +881,15 @@ private fun RemindersPage(
                 Text(
                     message,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.tertiary
+                    color = library.accent
                 )
             }
         }
         if (reminders.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.NotificationsActive,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_tasks,
                         title = "No reminders scheduled",
                         message = "Give a task a time and allow notifications to be reminded.",
                         actionLabel = "Add timed task",
@@ -813,7 +902,7 @@ private fun RemindersPage(
                 val entries = groups[group].orEmpty()
                 if (entries.isNotEmpty()) {
                     item(key = "rem-$group") {
-                        SectionHeader(title = group, actionLabel = null)
+                        RoomSectionHeader(title = group, room = Room.LIBRARY)
                     }
                     items(entries, key = { "rem-${it.id}" }) { task ->
                         TaskRow(
@@ -841,16 +930,20 @@ private fun HabitsPage(
     onAdd: () -> Unit
 ) {
     val recentDays = (6 downTo 0).map { selectedDate.minusDays(it.toLong()) }
+    val library = roomPalette(Room.LIBRARY)
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item { DateHeader(selectedDate, showDatePicker = onPickDate) }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = library.soft),
+                border = BorderStroke(1.dp, library.altAccent.copy(alpha = 0.2f))
+            ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.EventRepeat, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    RoomGlyphBadge(RoomGlyphs.habit, size = 36.dp)
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text("Daily check-ins", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -866,8 +959,8 @@ private fun HabitsPage(
         if (viewModel.habits.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.EventRepeat,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_tasks,
                         title = "Build a small routine",
                         message = "Create a habit and tick it each day. Streaks are calculated from your check-ins.",
                         actionLabel = "Create habit",
@@ -928,8 +1021,8 @@ private fun NotesPage(
         if (notes.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.EditNote,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_tasks,
                         title = if (query.isBlank()) "No notes yet" else "No matching notes",
                         message = if (query.isBlank()) "Capture a thought, a link or a small plan. Notes stay on this device."
                         else "Try another search.",
@@ -949,13 +1042,18 @@ private fun NotesPage(
 
 @Composable
 private fun DateHeader(date: LocalDate, showDatePicker: () -> Unit) {
-    Card(onClick = showDatePicker, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+    val library = roomPalette(Room.LIBRARY)
+    Card(
+        onClick = showDatePicker,
+        colors = CardDefaults.cardColors(containerColor = library.soft),
+        border = BorderStroke(1.dp, library.accent.copy(alpha = 0.18f))
+    ) {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)) {
+            Surface(shape = MaterialTheme.shapes.medium, color = library.accent.copy(alpha = 0.13f)) {
                 Icon(
                     Icons.Default.CalendarMonth,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = library.accent,
                     modifier = Modifier.padding(10.dp).size(23.dp)
                 )
             }
@@ -971,44 +1069,54 @@ private fun DateHeader(date: LocalDate, showDatePicker: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Text("Change", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("Change", style = MaterialTheme.typography.labelLarge, color = library.accent, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 @Composable
 private fun DayProgress(done: Int, total: Int, pending: Int, onFinish: () -> Unit) {
+    val library = roomPalette(Room.LIBRARY)
     val progress = if (total == 0) 0f else done.toFloat() / total
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = library.soft),
+        border = BorderStroke(1.dp, library.accent.copy(alpha = 0.16f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         if (pending == 0 && total > 0) "Day wrapped up" else "Your day, at a glance",
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         "$done done · $pending left",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f)
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 if (pending > 0) {
-                    FilledTonalButton(onClick = onFinish) {
+                    FilledTonalButton(
+                        onClick = onFinish,
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = library.accent,
+                            contentColor = library.onAccent
+                        )
+                    ) {
                         Icon(Icons.Default.DoneAll, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Finish day")
                     }
                 } else if (total > 0) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = incomeColor())
+                    Icon(Icons.Default.CheckCircle, contentDescription = null, tint = library.altAccent)
                 }
             }
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier.fillMaxWidth().height(7.dp).clip(CircleShape),
-                color = if (pending == 0 && total > 0) incomeColor() else MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
+                color = if (pending == 0 && total > 0) library.altAccent else library.accent,
+                trackColor = library.accent.copy(alpha = 0.12f)
             )
         }
     }
@@ -1022,13 +1130,25 @@ private fun MonthCalendar(
     onNext: () -> Unit,
     onSelect: (LocalDate) -> Unit
 ) {
+    val library = roomPalette(Room.LIBRARY)
     val month = YearMonth.from(date)
     val firstOffset = month.atDay(1).dayOfWeek.value - 1
     val cells: List<LocalDate?> = List(firstOffset) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
     val rows = cells.chunked(7)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, library.accent.copy(alpha = 0.14f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .padding(end = 8.dp)
+                        .width(4.dp)
+                        .height(18.dp)
+                        .clip(CircleShape)
+                        .background(library.accent)
+                )
                 Text(
                     month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())),
                     modifier = Modifier.weight(1f),
@@ -1075,8 +1195,8 @@ private fun MonthCalendar(
                                     Surface(
                                         shape = CircleShape,
                                         color = when {
-                                            isSelected -> MaterialTheme.colorScheme.primary
-                                            isToday -> MaterialTheme.colorScheme.primaryContainer
+                                            isSelected -> library.accent
+                                            isToday -> library.accent.copy(alpha = 0.16f)
                                             else -> Color.Transparent
                                         }
                                     ) {
@@ -1084,11 +1204,12 @@ private fun MonthCalendar(
                                             day.dayOfMonth.toString(),
                                             modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
                                             color = when {
-                                                isSelected -> MaterialTheme.colorScheme.onPrimary
-                                                isToday -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                isSelected -> library.onAccent
+                                                isToday -> library.accent
                                                 else -> MaterialTheme.colorScheme.onSurface
                                             },
-                                            style = MaterialTheme.typography.labelMedium
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Normal
                                         )
                                     }
                                     if (count > 0) {
@@ -1096,7 +1217,7 @@ private fun MonthCalendar(
                                             Modifier
                                                 .size(4.dp)
                                                 .background(
-                                                    if (isSelected) MaterialTheme.colorScheme.onPrimary else incomeColor(),
+                                                    if (isSelected) library.onAccent else library.altAccent,
                                                     CircleShape
                                                 )
                                         )
@@ -1122,20 +1243,36 @@ private fun TaskRow(
     showDate: Boolean = false
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    val library = roomPalette(Room.LIBRARY)
     val priorityColor = when (task.priority) {
-        Priority.HIGH -> expenseColor()
-        Priority.MEDIUM -> warningColor()
-        Priority.LOW -> incomeColor()
+        Priority.HIGH -> library.accent
+        Priority.MEDIUM -> library.altAccent
+        Priority.LOW -> glyphToneColor(GlyphTone.BLUE)
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(
+            1.dp,
+            if (task.isCompleted) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            else library.accent.copy(alpha = 0.14f)
+        )
+    ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 6.dp, end = 2.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Box(
+                Modifier
+                    .padding(start = 4.dp)
+                    .width(4.dp)
+                    .height(32.dp)
+                    .clip(CircleShape)
+                    .background(priorityColor.copy(alpha = if (task.isCompleted) 0.3f else 0.9f))
+            )
             Checkbox(
                 checked = task.isCompleted,
                 onCheckedChange = { onToggle() },
-                colors = CheckboxDefaults.colors(checkedColor = incomeColor())
+                colors = CheckboxDefaults.colors(checkedColor = library.accent)
             )
             Column(
                 Modifier.weight(1f),
@@ -1158,7 +1295,7 @@ private fun TaskRow(
                     if (task.scheduledMinute != null) {
                         TagPill(
                             formatTime(task.scheduledMinute),
-                            if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary
+                            if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant else library.accent
                         )
                     }
                     if (showDate) {
@@ -1180,7 +1317,7 @@ private fun TaskRow(
                         TagPill(
                             label,
                             if (task.isCompleted) MaterialTheme.colorScheme.onSurfaceVariant
-                            else MaterialTheme.colorScheme.tertiary
+                            else library.altAccent
                         )
                     }
                     if (task.reminderEnabled) {
@@ -1229,28 +1366,42 @@ private fun TaskRow(
 
 @Composable
 private fun OverdueRow(task: Task, onToggle: () -> Unit, onClick: () -> Unit) {
+    val library = roomPalette(Room.LIBRARY)
+    val priorityColor = when (task.priority) {
+        Priority.HIGH -> library.accent
+        Priority.MEDIUM -> library.altAccent
+        Priority.LOW -> glyphToneColor(GlyphTone.BLUE)
+    }
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .width(4.dp)
+                .height(30.dp)
+                .clip(CircleShape)
+                .background(priorityColor)
+        )
         Checkbox(
             checked = false,
             onCheckedChange = { onToggle() },
-            colors = CheckboxDefaults.colors(checkedColor = incomeColor())
+            colors = CheckboxDefaults.colors(checkedColor = library.accent)
         )
         Column(Modifier.weight(1f)) {
             Text(
                 task.title,
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onErrorContainer,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 "Was due ${shortDate(LocalDate.parse(task.scheduledDate))}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.75f)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -1268,13 +1419,17 @@ private fun HabitCard(
     onDelete: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val library = roomPalette(Room.LIBRARY)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, library.altAccent.copy(alpha = 0.16f))
+    ) {
         Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 4.dp, top = 8.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(
                     checked = checked,
                     onCheckedChange = { onToggle() },
-                    colors = CheckboxDefaults.colors(checkedColor = incomeColor())
+                    colors = CheckboxDefaults.colors(checkedColor = library.accent)
                 )
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -1328,8 +1483,8 @@ private fun HabitCard(
                                 .clip(CircleShape)
                                 .background(
                                     when {
-                                        done -> incomeColor()
-                                        day == LocalDate.now() -> MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)
+                                        done -> library.accent
+                                        day == LocalDate.now() -> library.accent.copy(alpha = 0.25f)
                                         else -> MaterialTheme.colorScheme.surfaceVariant
                                     }
                                 )
@@ -1352,17 +1507,11 @@ private fun NoteCard(note: TaskNote, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menuOpen by remember { mutableStateOf(false) }
     Card(
         onClick = onEdit,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, glyphToneColor(GlyphTone.BLUE).copy(alpha = 0.16f))
     ) {
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 14.dp, bottom = 14.dp), verticalAlignment = Alignment.Top) {
-            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.primaryContainer) {
-                Icon(
-                    Icons.Default.EditNote,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(8.dp).size(20.dp)
-                )
-            }
+            RoomGlyphBadge(RoomGlyphs.note.copy(tone = GlyphTone.PLUM), size = 38.dp)
             Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(note.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (note.body.isNotBlank()) {

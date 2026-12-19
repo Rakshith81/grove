@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,17 +73,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.common.ChartBar
-import com.rakshith.mypersonalos.ui.common.EmptyState
 import com.rakshith.mypersonalos.ui.common.GroveTextField
 import com.rakshith.mypersonalos.ui.common.GroupedBarChart
-import com.rakshith.mypersonalos.ui.common.SectionHeader
 import com.rakshith.mypersonalos.ui.common.TagPill
-import com.rakshith.mypersonalos.ui.common.categoryVisual
 import com.rakshith.mypersonalos.ui.common.epochToLocalDate
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import com.rakshith.mypersonalos.ui.common.formatSignedMoney
@@ -88,9 +91,21 @@ import com.rakshith.mypersonalos.ui.common.humanDate
 import com.rakshith.mypersonalos.ui.common.longDate
 import com.rakshith.mypersonalos.ui.common.monthTitle
 import com.rakshith.mypersonalos.ui.common.safePercent
+import com.rakshith.mypersonalos.ui.theme.GlyphTone
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomHero
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.RoomTopBarTitle
+import com.rakshith.mypersonalos.ui.theme.categoryGlyph
 import com.rakshith.mypersonalos.ui.theme.expenseColor
+import com.rakshith.mypersonalos.ui.theme.glyphToneColor
 import com.rakshith.mypersonalos.ui.theme.incomeColor
 import com.rakshith.mypersonalos.ui.theme.investmentColor
+import com.rakshith.mypersonalos.ui.theme.roomPalette
+import com.rakshith.mypersonalos.ui.theme.roomSettle
 import com.rakshith.mypersonalos.ui.theme.skyColor
 import com.rakshith.mypersonalos.ui.theme.warningColor
 import androidx.activity.compose.BackHandler
@@ -154,18 +169,16 @@ fun MoneyManagerScreen(
         openSection(MoneySection.OVERVIEW)
     }
 
+    val money = roomPalette(Room.MONEY)
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Money", fontWeight = FontWeight.Bold)
-                        Text(
-                            section.subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RoomTopBarTitle(
+                        room = Room.MONEY,
+                        title = "Money",
+                        eyebrowSuffix = section.label
+                    )
                 },
                 navigationIcon = {
                     when {
@@ -190,17 +203,23 @@ fun MoneyManagerScreen(
                 MoneySection.OVERVIEW, MoneySection.ACTIVITY -> ExtendedFloatingActionButton(
                     onClick = { openNewEntry(false) },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Add expense") }
+                    text = { Text("Add expense") },
+                    containerColor = money.accent,
+                    contentColor = money.onAccent
                 )
                 MoneySection.BUDGET -> ExtendedFloatingActionButton(
                     onClick = { budgetCategory = null; showBudgetDialog = true },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Set budget") }
+                    text = { Text("Set budget") },
+                    containerColor = money.accent,
+                    contentColor = money.onAccent
                 )
                 MoneySection.INVEST -> ExtendedFloatingActionButton(
                     onClick = { showInvestmentDialog = true },
                     icon = { Icon(Icons.Default.Add, null) },
-                    text = { Text("Log investment") }
+                    text = { Text("Log investment") },
+                    containerColor = money.accent,
+                    contentColor = money.onAccent
                 )
                 MoneySection.INSIGHTS -> Unit
             }
@@ -375,8 +394,11 @@ private fun MoneyOverview(
     val net = viewModel.monthNetPaise
     val budget = viewModel.monthBudgetPaise
     val categories = viewModel.spendingByCategory()
+    val listState = rememberLazyListState()
+    val money = roomPalette(Room.MONEY)
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -388,7 +410,8 @@ private fun MoneyOverview(
                 incomePaise = income,
                 expensePaise = spent,
                 budgetPaise = budget,
-                onSetBudget = onSetBudget
+                onSetBudget = onSetBudget,
+                settleModifier = Modifier.roomSettle(listState)
             )
         }
 
@@ -397,21 +420,21 @@ private fun MoneyOverview(
                 QuickActionCard(
                     icon = Icons.Default.ArrowUpward,
                     label = "Expense",
-                    tint = expenseColor(),
+                    tint = money.accent,
                     onClick = onAddEntry,
                     modifier = Modifier.weight(1f)
                 )
                 QuickActionCard(
                     icon = Icons.Default.PieChart,
                     label = "Insights",
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = glyphToneColor(GlyphTone.BLUE),
                     onClick = onSeeInsights,
                     modifier = Modifier.weight(1f)
                 )
                 QuickActionCard(
                     icon = Icons.Default.Savings,
                     label = "Invest",
-                    tint = investmentColor(),
+                    tint = money.altAccent,
                     onClick = onSeeInvestments,
                     modifier = Modifier.weight(1f)
                 )
@@ -419,9 +442,13 @@ private fun MoneyOverview(
         }
 
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, money.accent.copy(alpha = 0.14f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RoomGlyphBadge(RoomGlyphs.home.copy(tone = GlyphTone.BRASS), size = 36.dp)
                         Column(Modifier.weight(1f)) {
                             Text("Monthly budget", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Text(
@@ -431,7 +458,9 @@ private fun MoneyOverview(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        TextButton(onClick = onSetBudget) { Text(if (budget > 0L) "Edit" else "Set") }
+                        TextButton(onClick = onSetBudget) {
+                            Text(if (budget > 0L) "Edit" else "Set", color = money.accent, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                     if (budget > 0L) {
                         BudgetProgress(spent = spent, budget = budget)
@@ -441,7 +470,7 @@ private fun MoneyOverview(
                                 else "${formatMoney(budget - spent)} left",
                                 style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (spent > budget) expenseColor() else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (spent > budget) expenseColor() else money.accent
                             )
                             Text(
                                 "${((spent.toDouble() / budget) * 100).toInt()}% used",
@@ -455,8 +484,8 @@ private fun MoneyOverview(
                         horizontalArrangement = Arrangement.End
                     ) {
                         TextButton(onClick = onSeeBudget) {
-                            Text("Open budget")
-                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Text("Open budget", color = money.accent)
+                            Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(18.dp), tint = money.accent)
                         }
                     }
                 }
@@ -464,25 +493,32 @@ private fun MoneyOverview(
         }
 
         item {
-            SectionHeader(
+            RoomSectionHeader(
                 title = "Where it went",
+                room = Room.MONEY,
                 actionLabel = if (categories.isNotEmpty()) "Insights" else null,
                 onAction = onSeeInsights
             )
         }
         if (categories.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.PieChart,
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, money.accent.copy(alpha = 0.12f))
+                ) {
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = "No spending yet",
-                        message = "Add your first expense for ${monthTitle(viewModel.selectedMonth)} to see the category breakdown."
+                        message = "Add your first expense to see where this month's money went."
                     )
                 }
             }
         } else {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, money.accent.copy(alpha = 0.12f))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         categories.take(4).forEach { category ->
                             CategoryBreakdownRow(category = category, totalSpent = spent)
@@ -493,13 +529,16 @@ private fun MoneyOverview(
         }
 
         item {
-            SectionHeader(title = "Recent activity", actionLabel = "See all", onAction = onSeeActivity)
+            RoomSectionHeader(title = "Recent activity", room = Room.MONEY, actionLabel = "See all", onAction = onSeeActivity)
         }
         if (viewModel.monthTransactions.isEmpty()) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.ReceiptLong,
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, money.accent.copy(alpha = 0.12f))
+                ) {
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = "A clean slate",
                         message = "Income and expenses you add will appear here.",
                         actionLabel = "Add entry",
@@ -516,18 +555,19 @@ private fun MoneyOverview(
         item {
             Card(
                 onClick = onSeeInvestments,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, money.altAccent.copy(alpha = 0.16f))
             ) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Surface(shape = MaterialTheme.shapes.medium, color = investmentColor().copy(alpha = 0.13f)) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = money.altAccent.copy(alpha = 0.13f)) {
                         Icon(
                             Icons.Default.Savings,
                             contentDescription = null,
-                            tint = investmentColor(),
+                            tint = money.altAccent,
                             modifier = Modifier.padding(10.dp).size(22.dp)
                         )
                     }
@@ -565,85 +605,77 @@ private fun MonthHeroCard(
     incomePaise: Long,
     expensePaise: Long,
     budgetPaise: Long,
-    onSetBudget: () -> Unit
+    onSetBudget: () -> Unit,
+    settleModifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Column(
-            Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
+    val money = roomPalette(Room.MONEY)
+    RoomHero(room = Room.MONEY, settleModifier = settleModifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "NET BALANCE",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing
+                )
+                Text(
+                    monthTitle(month),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Surface(shape = MaterialTheme.shapes.medium, color = money.accent.copy(alpha = 0.13f)) {
+                Icon(
+                    Icons.Default.AccountBalanceWallet,
+                    contentDescription = null,
+                    tint = money.accent,
+                    modifier = Modifier.padding(8.dp).size(20.dp)
+                )
+            }
+        }
+        Text(
+            formatMoney(netPaise),
+            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface,
+            fontWeight = FontWeight.SemiBold
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            HeroStat("Income", incomePaise, Icons.Default.TrendingUp, incomeColor())
+            HeroStat("Expense", expensePaise, Icons.Default.TrendingDown, expenseColor())
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (budgetPaise > 0L) {
+            val progress = safePercent(expensePaise, budgetPaise)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "NET BALANCE",
+                        "Budget used",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        letterSpacing = MaterialTheme.typography.labelSmall.letterSpacing
-                    )
-                    Text(
-                        monthTitle(month),
-                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                }
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Icon(
-                        Icons.Default.AccountBalanceWallet,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(9.dp).size(20.dp)
-                    )
-                }
-            }
-            Text(
-                formatMoney(netPaise),
-                style = MaterialTheme.typography.displaySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontWeight = FontWeight.SemiBold
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                HeroStat("Income", incomePaise, Icons.Default.TrendingUp, incomeColor())
-                HeroStat("Expenses", expensePaise, Icons.Default.TrendingDown, expenseColor())
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            if (budgetPaise > 0L) {
-                val progress = safePercent(expensePaise, budgetPaise)
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(
-                            "Budget used",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            "${formatMoney(expensePaise)} / ${formatMoney(budgetPaise)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
-                        color = if (progress >= 0.85f) warningColor() else MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Set a budget to keep this month on track",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        "${formatMoney(expensePaise)} / ${formatMoney(budgetPaise)}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                    TextButton(onClick = onSetBudget) {
-                        Text("Set budget", fontWeight = FontWeight.SemiBold)
-                    }
+                }
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                    color = if (progress >= 0.85f) warningColor() else money.accent,
+                    trackColor = money.accent.copy(alpha = 0.12f)
+                )
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Set a budget to keep this month on track",
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(onClick = onSetBudget) {
+                    Text("Set budget", fontWeight = FontWeight.SemiBold, color = money.accent)
                 }
             }
         }
@@ -656,7 +688,12 @@ private fun HeroStat(label: String, paise: Long, icon: androidx.compose.ui.graph
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
         Column {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formatMoney(paise), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+            Text(
+                formatMoney(paise),
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = FontWeight.SemiBold
+            )
         }
     }
 }
@@ -672,38 +709,38 @@ private fun QuickActionCard(
     Card(
         onClick = onClick,
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.18f))
     ) {
         Column(
-            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Surface(shape = MaterialTheme.shapes.medium, color = tint.copy(alpha = 0.13f)) {
                 Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(8.dp).size(20.dp))
             }
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
 private fun CategoryBreakdownRow(category: CategorySpend, totalSpent: Long) {
-    val visual = categoryVisual(category.category)
+    val glyph = categoryGlyph(category.category)
+    val tint = glyphToneColor(glyph.tone)
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(shape = MaterialTheme.shapes.small, color = visual.tint.copy(alpha = 0.12f)) {
-            Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.padding(7.dp).size(17.dp))
-        }
+        RoomGlyphBadge(glyph, size = 36.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(category.category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-                Text(formatMoney(category.amountPaise), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Text(category.category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(formatMoney(category.amountPaise), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.SemiBold)
             }
             LinearProgressIndicator(
                 progress = { safePercent(category.amountPaise, totalSpent) },
                 modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                color = visual.tint,
-                trackColor = visual.tint.copy(alpha = 0.12f)
+                color = tint,
+                trackColor = tint.copy(alpha = 0.12f)
             )
         }
     }
@@ -712,15 +749,16 @@ private fun CategoryBreakdownRow(category: CategorySpend, totalSpent: Long) {
 @Composable
 private fun BudgetProgress(spent: Long, budget: Long) {
     val progress = safePercent(spent, budget)
+    val money = roomPalette(Room.MONEY)
     LinearProgressIndicator(
         progress = { progress },
         modifier = Modifier.fillMaxWidth().height(8.dp).clip(CircleShape),
         color = when {
             progress >= 1f -> expenseColor()
             progress >= 0.8f -> warningColor()
-            else -> MaterialTheme.colorScheme.primary
+            else -> money.accent
         },
-        trackColor = MaterialTheme.colorScheme.surfaceVariant
+        trackColor = money.accent.copy(alpha = 0.12f)
     )
 }
 
@@ -778,8 +816,8 @@ private fun MoneyActivity(
         if (rows.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.ReceiptLong,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = if (query.isBlank()) "No entries in this view" else "No matches",
                         message = if (query.isBlank()) "Add an expense or income entry for ${monthTitle(viewModel.selectedMonth)}."
                         else "Try a different search term or filter.",
@@ -832,7 +870,7 @@ private fun SummaryTile(label: String, paise: Long, tint: Color, modifier: Modif
     ) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formatMoney(paise), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = tint)
+            Text(formatMoney(paise), style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = tint)
         }
     }
 }
@@ -846,6 +884,7 @@ private fun MoneyBudget(
     val spent = viewModel.monthExpensePaise
     val budget = viewModel.monthBudgetPaise
     val month = viewModel.selectedMonth
+    val money = roomPalette(Room.MONEY)
     val daysInMonth = month.lengthOfMonth()
     val daysLeft = when {
         month == YearMonth.now() -> daysInMonth - LocalDate.now().dayOfMonth + 1
@@ -866,20 +905,27 @@ private fun MoneyBudget(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = money.soft),
+                border = BorderStroke(1.dp, money.accent.copy(alpha = 0.18f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("MONTHLY LIMIT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                            Text(
+                                "MONTHLY LIMIT",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Text(
                                 if (budget > 0L) formatMoney(budget) else "Not set",
-                                style = MaterialTheme.typography.headlineMedium,
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         TextButton(onClick = onEditBudget) {
-                            Text(if (budget > 0L) "Edit" else "Set budget", color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text(if (budget > 0L) "Edit" else "Set budget", color = money.accent, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     if (budget > 0L) {
@@ -889,28 +935,28 @@ private fun MoneyBudget(
                             color = when {
                                 spent >= budget -> expenseColor()
                                 spent >= budget * 0.8 -> warningColor()
-                                else -> MaterialTheme.colorScheme.primary
+                                else -> money.accent
                             },
-                            trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)
+                            trackColor = money.accent.copy(alpha = 0.12f)
                         )
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
                                 "${formatMoney(spent)} spent",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
                                 if (spent > budget) "${formatMoney(spent - budget)} over" else "${formatMoney(budget - spent)} remaining",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                color = if (spent > budget) expenseColor() else money.accent
                             )
                         }
                     } else {
                         Text(
                             "Set a limit for ${monthTitle(month)} to see progress, remaining money and a daily allowance.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -934,12 +980,15 @@ private fun MoneyBudget(
                         label = if (month == YearMonth.now()) "Projected" else "Spent",
                         value = formatMoney(if (month == YearMonth.now()) projected else spent),
                         modifier = Modifier.weight(1f),
-                        tint = if (month == YearMonth.now() && projected > budget) expenseColor() else MaterialTheme.colorScheme.primary
+                        tint = if (month == YearMonth.now() && projected > budget) expenseColor() else money.accent
                     )
                 }
             }
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, money.accent.copy(alpha = 0.14f))
+                ) {
                     Row(
                         Modifier.fillMaxWidth().padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -948,7 +997,7 @@ private fun MoneyBudget(
                         Icon(
                             if (spent > budget) Icons.Default.Info else Icons.Default.Insights,
                             contentDescription = null,
-                            tint = if (spent > budget) expenseColor() else incomeColor()
+                            tint = if (spent > budget) expenseColor() else money.accent
                         )
                         Text(
                             when {
@@ -965,8 +1014,9 @@ private fun MoneyBudget(
         }
 
         item {
-            SectionHeader(
+            RoomSectionHeader(
                 title = "Category limits",
+                room = Room.MONEY,
                 actionLabel = if (categoryRows.isNotEmpty()) "Set from spending" else null,
                 onAction = if (categoryRows.isNotEmpty()) {
                     { onEditCategory(categoryRows.first()) }
@@ -976,8 +1026,8 @@ private fun MoneyBudget(
         if (categoryRows.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.PieChart,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = "Category limits live here",
                         message = "Add expenses first, then give each category its own monthly cap.",
                         actionLabel = "Set overall budget",
@@ -1007,14 +1057,16 @@ private fun MiniStat(label: String, value: String, modifier: Modifier = Modifier
     Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"), fontWeight = FontWeight.Bold, color = tint, maxLines = 1)
         }
     }
 }
 
 @Composable
 private fun CategoryBudgetRow(category: String, spentPaise: Long, limitPaise: Long, onClick: () -> Unit) {
-    val visual = categoryVisual(category)
+    val glyph = categoryGlyph(category)
+    val tint = glyphToneColor(glyph.tone)
+    val money = roomPalette(Room.MONEY)
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -1024,15 +1076,13 @@ private fun CategoryBudgetRow(category: String, spentPaise: Long, limitPaise: Lo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.small, color = visual.tint.copy(alpha = 0.13f)) {
-                Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.padding(8.dp).size(19.dp))
-            }
+            RoomGlyphBadge(glyph, size = 38.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(category, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(
                         if (limitPaise > 0L) "${formatMoney(spentPaise)} / ${formatMoney(limitPaise)}" else "${formatMoney(spentPaise)} spent",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                         color = if (limitPaise > 0L && spentPaise > limitPaise) expenseColor() else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -1040,11 +1090,11 @@ private fun CategoryBudgetRow(category: String, spentPaise: Long, limitPaise: Lo
                     LinearProgressIndicator(
                         progress = { safePercent(spentPaise, limitPaise) },
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                        color = if (spentPaise > limitPaise) expenseColor() else visual.tint,
-                        trackColor = visual.tint.copy(alpha = 0.12f)
+                        color = if (spentPaise > limitPaise) expenseColor() else tint,
+                        trackColor = tint.copy(alpha = 0.12f)
                     )
                 } else {
-                    Text("Tap to set a category limit", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    Text("Tap to set a category limit", style = MaterialTheme.typography.labelSmall, color = money.accent)
                 }
             }
         }
@@ -1097,7 +1147,11 @@ private fun MoneyInsights(
             item { InsightReadingCard(insights) }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            val money = roomPalette(Room.MONEY)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, money.accent.copy(alpha = 0.14f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -1121,6 +1175,12 @@ private fun MoneyInsights(
                         secondaryColor = expenseColor().copy(alpha = 0.9f),
                         modifier = Modifier.fillMaxWidth()
                     )
+                    Image(
+                        painter = painterResource(R.drawable.chart_coins),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.align(Alignment.End).width(124.dp).height(56.dp)
+                    )
                 }
             }
         }
@@ -1143,32 +1203,38 @@ private fun MoneyInsights(
         }
         if (biggest != null) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, roomPalette(Room.MONEY).accent.copy(alpha = 0.12f))
+                ) {
                     Row(
                         Modifier.fillMaxWidth().padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Surface(shape = MaterialTheme.shapes.medium, color = expenseColor().copy(alpha = 0.12f)) {
-                            Icon(Icons.Default.TrendingDown, contentDescription = null, tint = expenseColor(), modifier = Modifier.padding(10.dp).size(20.dp))
-                        }
+                        RoomGlyphBadge(categoryGlyph(biggest.category), size = 40.dp)
                         Column(Modifier.weight(1f)) {
-                            Text("Biggest expense", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("BIGGEST EXPENSE", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(biggest.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text("${biggest.category} · ${humanDate(biggest.dateMillis)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Text(formatMoney(biggest.amountPaise), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = expenseColor())
+                        Text(
+                            formatMoney(biggest.amountPaise),
+                            style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                            fontWeight = FontWeight.Bold,
+                            color = expenseColor()
+                        )
                     }
                 }
             }
         }
 
-        item { SectionHeader(title = "Expense breakdown") }
+        item { RoomSectionHeader(title = "Expense breakdown", room = Room.MONEY) }
         if (categories.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.PieChart,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = "No expenses to analyse",
                         message = "Insights are built only from entries you add."
                     )
@@ -1176,7 +1242,10 @@ private fun MoneyInsights(
             }
         } else {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, roomPalette(Room.MONEY).accent.copy(alpha = 0.12f))
+                ) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         categories.forEach { category ->
                             CategoryBreakdownRow(category = category, totalSpent = viewModel.monthExpensePaise)
@@ -1187,7 +1256,7 @@ private fun MoneyInsights(
         }
 
         if (viewModel.monthTransactions.isNotEmpty()) {
-            item { SectionHeader(title = "Entries this month") }
+            item { RoomSectionHeader(title = "Entries this month", room = Room.MONEY) }
             items(viewModel.monthTransactions, key = { "insight-${it.id}" }) { entry ->
                 TransactionRow(entry, onEdit = { onEdit(entry) }, onDelete = { onDelete(entry) })
             }
@@ -1198,20 +1267,17 @@ private fun MoneyInsights(
 
 @Composable
 private fun InsightReadingCard(insights: List<MoneyInsight>) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    val money = roomPalette(Room.MONEY)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, money.accent.copy(alpha = 0.16f))
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.secondaryContainer) {
-                    Icon(
-                        Icons.Default.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(9.dp).size(19.dp)
-                    )
-                }
+                RoomGlyphBadge(RoomGlyphs.note.copy(tone = GlyphTone.BLUE), size = 38.dp)
                 Column(Modifier.padding(start = 11.dp).weight(1f)) {
                     Text(
                         "Reading your month",
@@ -1286,19 +1352,39 @@ private fun MoneyInvestments(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+            val money = roomPalette(Room.MONEY)
+            Card(
+                colors = CardDefaults.cardColors(containerColor = money.altSoft),
+                border = BorderStroke(1.dp, money.altAccent.copy(alpha = 0.22f))
+            ) {
                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("TOTAL CONTRIBUTED", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.7f))
-                    Text(
-                        formatMoney(viewModel.totalInvestedPaise),
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "TOTAL CONTRIBUTED",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                formatMoney(viewModel.totalInvestedPaise),
+                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Surface(shape = MaterialTheme.shapes.medium, color = money.altAccent.copy(alpha = 0.14f)) {
+                            Icon(
+                                Icons.Default.Savings,
+                                contentDescription = null,
+                                tint = money.altAccent,
+                                modifier = Modifier.padding(9.dp).size(22.dp)
+                            )
+                        }
+                    }
                     Text(
                         "${formatMoney(viewModel.monthInvestedPaise)} added in ${monthTitle(viewModel.selectedMonth, short = true)}",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.8f)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -1318,8 +1404,8 @@ private fun MoneyInvestments(
                                     LinearProgressIndicator(
                                         progress = { safePercent(amount, viewModel.totalInvestedPaise) },
                                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
-                                        color = investmentColor(),
-                                        trackColor = investmentColor().copy(alpha = 0.12f)
+                                        color = roomPalette(Room.MONEY).altAccent,
+                                        trackColor = roomPalette(Room.MONEY).altAccent.copy(alpha = 0.12f)
                                     )
                                 }
                             }
@@ -1337,8 +1423,8 @@ private fun MoneyInvestments(
         if (rows.isEmpty()) {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    EmptyState(
-                        icon = Icons.Default.Savings,
+                    RoomEmptyState(
+                        artRes = R.drawable.empty_money,
                         title = if (showAll) "No investments logged" else "Nothing added this month",
                         message = "Record contributions you make to funds, deposits, gold or other assets. This is a manual log — not live market value.",
                         actionLabel = "Log investment",
@@ -1373,7 +1459,6 @@ private fun TransactionRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val tint = if (entry.isIncome) incomeColor() else expenseColor()
-    val visual = categoryVisual(entry.category)
     Card(
         onClick = onEdit,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -1383,9 +1468,7 @@ private fun TransactionRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.medium, color = visual.tint.copy(alpha = 0.13f)) {
-                Icon(visual.icon, contentDescription = null, tint = visual.tint, modifier = Modifier.padding(9.dp).size(20.dp))
-            }
+            RoomGlyphBadge(categoryGlyph(entry.category), size = 40.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(entry.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -1401,7 +1484,7 @@ private fun TransactionRow(
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     formatSignedMoney(entry.amountPaise, entry.isIncome),
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                     fontWeight = FontWeight.Bold,
                     color = tint
                 )
@@ -1429,15 +1512,14 @@ private fun TransactionRow(
 
 @Composable
 private fun InvestmentRow(entry: InvestmentContribution, onDelete: () -> Unit) {
+    val money = roomPalette(Room.MONEY)
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(
             Modifier.fillMaxWidth().padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Surface(shape = MaterialTheme.shapes.medium, color = investmentColor().copy(alpha = 0.13f)) {
-                Icon(Icons.Default.Savings, contentDescription = null, tint = investmentColor(), modifier = Modifier.padding(9.dp).size(20.dp))
-            }
+            RoomGlyphBadge(RoomGlyphs.note.copy(tone = GlyphTone.BRASS), size = 40.dp)
             Column(Modifier.weight(1f)) {
                 Text(entry.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -1449,7 +1531,12 @@ private fun InvestmentRow(entry: InvestmentContribution, onDelete: () -> Unit) {
                     Text(entry.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Text(formatMoney(entry.amountPaise), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = investmentColor())
+            Text(
+                formatMoney(entry.amountPaise),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                fontWeight = FontWeight.Bold,
+                color = money.altAccent
+            )
             IconButton(onClick = onDelete) {
                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete investment", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
             }

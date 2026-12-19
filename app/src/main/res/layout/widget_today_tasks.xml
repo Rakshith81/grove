@@ -28,7 +28,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
                 android:text="TODAY"
-                android:textColor="@color/widget_accent"
+                android:textColor="@color/widget_library_accent"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 

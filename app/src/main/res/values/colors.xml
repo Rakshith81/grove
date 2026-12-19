@@ -15,9 +15,9 @@
     <color name="widget_accent">#FFB0563B</color>
     <color name="widget_on_accent">#FFFFFFFF</color>
     <color name="widget_accent_soft">#FFF7E6DC</color>
-    <color name="widget_expense">#FFA95036</color>
-    <color name="widget_check_bg">#FFF7E6DC</color>
-    <color name="widget_check_text">#FF7C3824</color>
+    <color name="widget_expense">#FF7E2F2A</color>
+    <color name="widget_check_bg">#FFF4E8D6</color>
+    <color name="widget_check_text">#FF7E2F2A</color>
 
     <!-- Soft widget aliases kept for existing layout references -->
     <color name="widget_hero_text">#FF342E2A</color>
@@ -27,4 +27,20 @@
     <color name="widget_hero_expense">#FFA95036</color>
     <color name="widget_hero_tint">#FFB0563B</color>
     <color name="widget_hero_tint_soft">#FFF7E6DC</color>
+
+    <!-- Room accents used on home-screen widgets (light): Counting Room, Library, Nook -->
+    <color name="widget_money_accent">#FFA95036</color>
+    <color name="widget_money_soft">#FFF6E7DA</color>
+    <color name="widget_money_line">#FFEAD7C4</color>
+    <color name="widget_money_brass">#FFD9A441</color>
+    <color name="widget_money_plum">#FF5B5B7A</color>
+    <color name="widget_library_accent">#FF7E2F2A</color>
+    <color name="widget_library_soft">#FFF4E8D6</color>
+    <color name="widget_library_line">#FFE6D2B8</color>
+    <color name="widget_library_brass">#FFC9963F</color>
+    <color name="widget_nook_accent">#FF6E4A5E</color>
+    <color name="widget_nook_brass">#FFD9A441</color>
+    <color name="widget_nook_soft">#FFF1E6E4</color>
+    <color name="widget_nook_line">#FFE4D2D6</color>
+    <color name="widget_nook_clay">#FFC98F86</color>
 </resources>

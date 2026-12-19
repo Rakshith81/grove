@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -62,6 +64,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -89,8 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
-import com.rakshith.mypersonalos.ui.common.EmptyState
-import com.rakshith.mypersonalos.ui.common.SectionHeader
+import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingItemEntity
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingRepository
 import com.rakshith.mypersonalos.ui.readlisten.data.ReadingSourceEntity
@@ -98,8 +100,16 @@ import com.rakshith.mypersonalos.ui.readlisten.playback.PlaybackManager
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.rakshith.mypersonalos.ui.theme.OnImageMuted
 import com.rakshith.mypersonalos.ui.theme.OnImageText
+import com.rakshith.mypersonalos.ui.theme.Room
+import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphBadge
+import com.rakshith.mypersonalos.ui.theme.RoomGlyphs
+import com.rakshith.mypersonalos.ui.theme.RoomHero
+import com.rakshith.mypersonalos.ui.theme.RoomSectionHeader
+import com.rakshith.mypersonalos.ui.theme.RoomTopBarTitle
 import com.rakshith.mypersonalos.ui.theme.heroBrush
-import com.rakshith.mypersonalos.ui.theme.heroTextColor
+import com.rakshith.mypersonalos.ui.theme.roomPalette
+import com.rakshith.mypersonalos.ui.theme.roomSettle
 import com.rakshith.mypersonalos.widget.ReadingWidgetProvider
 import java.time.Duration
 import java.time.Instant
@@ -126,6 +136,8 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
     var showSources by remember { mutableStateOf(false) }
     var showTopics by remember { mutableStateOf(false) }
     val playback by PlaybackManager.state.collectAsState()
+    val nook = roomPalette(Room.NOOK)
+    val listState = rememberLazyListState()
 
     val filter = runCatching { ReadingFilter.valueOf(filterName) }.getOrDefault(ReadingFilter.FOR_YOU)
     val dailyBrief = remember(items, followedTopics) {
@@ -221,14 +233,11 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = {
-                    Column {
-                        Text("Read & Listen", fontWeight = FontWeight.Bold)
-                        Text(
-                            "A calm daily edition · fetched directly",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    RoomTopBarTitle(
+                        room = Room.NOOK,
+                        title = "Read & Listen",
+                        eyebrowSuffix = "fetched directly"
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onOpenMenu) {
@@ -260,12 +269,50 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
         }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item("hero") {
+                RoomHero(
+                    room = Room.NOOK,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                    settleModifier = Modifier.roomSettle(listState)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                "YOUR EDITION",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = nook.accent,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "${items.size} stories · ${saved.size} saved",
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                "Fetched from your sources and ranked on this phone.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        RoomGlyphBadge(
+                            glyph = RoomGlyphs.books,
+                            size = 42.dp,
+                            tintOverride = nook.accent
+                        )
+                    }
+                }
+            }
+
             if (refreshing) {
                 item("refreshing") {
                     LinearProgressIndicator(
@@ -274,8 +321,8 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                             .padding(horizontal = 18.dp)
                             .height(3.dp)
                             .clip(CircleShape),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        color = nook.accent,
+                        trackColor = nook.accent.copy(alpha = 0.12f)
                     )
                 }
             }
@@ -292,8 +339,8 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                             label = { Text(option.label) },
                             shape = RoundedCornerShape(12.dp),
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedContainerColor = nook.soft,
+                                selectedLabelColor = nook.accent,
                                 containerColor = MaterialTheme.colorScheme.surface
                             ),
                             border = FilterChipDefaults.filterChipBorder(
@@ -338,7 +385,7 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                             .fillMaxWidth()
                             .padding(horizontal = 18.dp),
                         shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainer
+                        color = nook.soft
                     ) {
                         Row(
                             Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -360,12 +407,10 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                 ReadingFilter.FOR_YOU -> {
                     if (dailyBrief.stories.isNotEmpty() || dailyBrief.podcast != null) {
                         item("brief-title") {
-                            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    "THE DAILY BRIEF",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
+                            Column(Modifier.padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                RoomSectionHeader(
+                                    title = "The daily brief",
+                                    room = Room.NOOK
                                 )
                                 Text(
                                     dailyBrief.date.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
@@ -414,8 +459,9 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
 
                     if (forYou.isNotEmpty()) {
                         item("foryou-title") {
-                            SectionHeader(
+                            RoomSectionHeader(
                                 title = "For you",
+                                room = Room.NOOK,
                                 modifier = Modifier.padding(horizontal = 18.dp)
                             )
                         }
@@ -440,8 +486,9 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                         item("latest-empty") { ReadingEmptyState(onRefresh = { refresh() }) }
                     } else {
                         item("latest-title") {
-                            SectionHeader(
+                            RoomSectionHeader(
                                 title = "Latest headlines",
+                                room = Room.NOOK,
                                 modifier = Modifier.padding(horizontal = 18.dp)
                             )
                         }
@@ -461,8 +508,9 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                         item("podcasts-empty") { ReadingEmptyState(onRefresh = { refresh() }) }
                     } else {
                         item("podcasts-title") {
-                            SectionHeader(
+                            RoomSectionHeader(
                                 title = "Podcasts",
+                                room = Room.NOOK,
                                 modifier = Modifier.padding(horizontal = 18.dp)
                             )
                         }
@@ -481,16 +529,25 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
                 ReadingFilter.SAVED -> {
                     if (saved.isEmpty()) {
                         item("saved-empty") {
-                            EmptyState(
-                                icon = Icons.Default.BookmarkBorder,
-                                title = "Nothing saved yet",
-                                message = "Tap the bookmark on a story or episode to keep it here. Saved items are never pruned."
-                            )
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 18.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                border = BorderStroke(1.dp, nook.line.copy(alpha = 0.75f))
+                            ) {
+                                RoomEmptyState(
+                                    artRes = R.drawable.empty_nook,
+                                    title = "Nothing saved yet",
+                                    message = "Tap the bookmark on a story or episode to keep it here. Saved items are never pruned."
+                                )
+                            }
                         }
                     } else {
                         item("saved-title") {
-                            SectionHeader(
+                            RoomSectionHeader(
                                 title = "Saved",
+                                room = Room.NOOK,
                                 modifier = Modifier.padding(horizontal = 18.dp)
                             )
                         }
@@ -586,14 +643,15 @@ fun ReadListenScreen(onOpenMenu: () -> Unit) {
 
 @Composable
 private fun TopicChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val nook = roomPalette(Room.NOOK)
     FilterChip(
         selected = selected,
         onClick = onClick,
         label = { Text(label) },
         shape = RoundedCornerShape(10.dp),
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            selectedContainerColor = nook.soft,
+            selectedLabelColor = nook.accent,
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
         border = FilterChipDefaults.filterChipBorder(
@@ -611,13 +669,15 @@ private fun FeaturedStory(
     onClick: () -> Unit,
     onSave: () -> Unit
 ) {
+    val nook = roomPalette(Room.NOOK)
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp),
         shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, nook.line.copy(alpha = 0.75f))
     ) {
         Box(
             Modifier
@@ -705,6 +765,7 @@ private fun NewsRow(
     onHide: () -> Unit,
     reason: String? = null
 ) {
+    val nook = roomPalette(Room.NOOK)
     var menuOpen by remember { mutableStateOf(false) }
     Card(
         onClick = onClick,
@@ -713,7 +774,7 @@ private fun NewsRow(
             .padding(horizontal = 18.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+        border = BorderStroke(1.dp, nook.line.copy(alpha = 0.75f))
     ) {
         Row(
             Modifier.padding(11.dp),
@@ -733,7 +794,7 @@ private fun NewsRow(
                         item.sourceTitle.uppercase(Locale.ENGLISH),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = nook.accent,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -755,7 +816,7 @@ private fun NewsRow(
                     Text(
                         reason,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.tertiary
+                        color = nook.altAccent
                     )
                 }
             }
@@ -764,7 +825,7 @@ private fun NewsRow(
                     Icon(
                         if (item.isSaved) Icons.Default.Bookmark else Icons.Default.BookmarkBorder,
                         contentDescription = if (item.isSaved) "Remove from saved" else "Save story",
-                        tint = if (item.isSaved) MaterialTheme.colorScheme.primary
+                        tint = if (item.isSaved) nook.accent
                         else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(19.dp)
                     )
@@ -802,6 +863,7 @@ private fun PodcastRow(
     onSave: () -> Unit,
     onHide: () -> Unit
 ) {
+    val nook = roomPalette(Room.NOOK)
     var menuOpen by remember { mutableStateOf(false) }
     Card(
         onClick = onClick,
@@ -810,7 +872,7 @@ private fun PodcastRow(
             .padding(horizontal = 18.dp),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f))
+        border = BorderStroke(1.dp, nook.line.copy(alpha = 0.75f))
     ) {
         Row(
             Modifier.padding(11.dp),
@@ -829,7 +891,7 @@ private fun PodcastRow(
                 Text(
                     item.sourceTitle.uppercase(Locale.ENGLISH),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = nook.accent,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -865,8 +927,8 @@ private fun PodcastRow(
                 onClick = onClick,
                 modifier = Modifier.size(42.dp),
                 colors = androidx.compose.material3.IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = nook.accent,
+                    contentColor = nook.onAccent
                 )
             ) {
                 Icon(
@@ -905,10 +967,11 @@ private fun ReadingThumbnail(
     isPodcast: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val nook = roomPalette(Room.NOOK)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(13.dp))
-            .background(heroBrush()),
+            .background(nook.soft),
         contentAlignment = Alignment.Center
     ) {
         if (!imageUrl.isNullOrBlank()) {
@@ -925,7 +988,7 @@ private fun ReadingThumbnail(
             Icon(
                 if (isPodcast) Icons.Default.Headphones else Icons.Default.AutoStories,
                 contentDescription = null,
-                tint = heroTextColor(),
+                tint = nook.accent,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -934,14 +997,16 @@ private fun ReadingThumbnail(
 
 @Composable
 private fun ReadingEmptyState(onRefresh: () -> Unit) {
+    val nook = roomPalette(Room.NOOK)
     Card(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 18.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, nook.line.copy(alpha = 0.75f))
     ) {
-        EmptyState(
-            icon = Icons.Default.AutoStories,
+        RoomEmptyState(
+            artRes = R.drawable.empty_nook,
             title = "Your edition is still blank",
             message = "Pull fresh stories from your sources, or add a feed you already read.",
             actionLabel = "Refresh now",
@@ -962,6 +1027,7 @@ private fun SourcesSheet(
     onAdd: (String, String, String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val nook = roomPalette(Room.NOOK)
     var adding by remember { mutableStateOf(false) }
     var url by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
@@ -1083,7 +1149,11 @@ private fun SourcesSheet(
                                 }.onFailure {
                                     error = it.message ?: "Check the feed URL."
                                 }
-                            }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = nook.accent,
+                                contentColor = nook.onAccent
+                            )
                         ) { Text("Add feed") }
                     }
                 }
@@ -1100,6 +1170,7 @@ private fun SourceRow(
     onToggle: (Boolean) -> Unit,
     onDelete: () -> Unit
 ) {
+    val nook = roomPalette(Room.NOOK)
     Row(
         Modifier
             .fillMaxWidth()
@@ -1146,7 +1217,14 @@ private fun SourceRow(
                 )
             }
         }
-        Switch(checked = source.isEnabled, onCheckedChange = onToggle)
+        Switch(
+            checked = source.isEnabled,
+            onCheckedChange = onToggle,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = nook.onAccent,
+                checkedTrackColor = nook.accent
+            )
+        )
     }
 }
 
@@ -1160,6 +1238,7 @@ private fun TopicsDialog(
     onDismiss: () -> Unit,
     onSave: (Set<String>) -> Unit
 ) {
+    val nook = roomPalette(Room.NOOK)
     var draft by remember { mutableStateOf(selected) }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1178,14 +1257,20 @@ private fun TopicsDialog(
                             onClick = {
                                 draft = if (topic.key in draft) draft - topic.key else draft + topic.key
                             },
-                            label = { Text(topic.label) }
+                            label = { Text(topic.label) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = nook.soft,
+                                selectedLabelColor = nook.accent
+                            )
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(draft) }) { Text("Save") }
+            TextButton(onClick = { onSave(draft) }) {
+                Text("Save", color = nook.accent, fontWeight = FontWeight.SemiBold)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }
