@@ -42,11 +42,13 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.rakshith.mypersonalos.ui.assistant.AiAssistantScreen
 import com.rakshith.mypersonalos.ui.assistant.AiAssistantViewModel
 import com.rakshith.mypersonalos.ui.dashboard.DashboardScreen
 import com.rakshith.mypersonalos.ui.dashboard.HabitSummary
+import com.rakshith.mypersonalos.ui.health.Forge
 import com.rakshith.mypersonalos.ui.health.HealthScreen
 import com.rakshith.mypersonalos.ui.health.HealthViewModel
 import com.rakshith.mypersonalos.ui.money.MoneyManagerScreen
@@ -99,15 +101,19 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
 
+            val navController = rememberNavController()
+            val backStackEntry by navController.currentBackStackEntryAsState()
+            val onFitness = backStackEntry?.destination?.route == Screen.Fitness.route
+            val lightSystemBars = !darkTheme && !onFitness
+
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
-                    isAppearanceLightStatusBars = !darkTheme
-                    isAppearanceLightNavigationBars = !darkTheme
+                    isAppearanceLightStatusBars = lightSystemBars
+                    isAppearanceLightNavigationBars = lightSystemBars
                 }
             }
 
             GroveTheme(darkTheme = darkTheme) {
-                val navController = rememberNavController()
                 val moneyViewModel: MoneyViewModel = viewModel()
                 val taskViewModel: TaskViewModel = viewModel()
                 val healthViewModel: HealthViewModel = viewModel()
@@ -188,7 +194,11 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = MaterialTheme.colorScheme.background,
+                    containerColor = if (onFitness) {
+                        Forge.Obsidian
+                    } else {
+                        MaterialTheme.colorScheme.background
+                    },
                     bottomBar = {
                         if (playback.mediaId != null) {
                             MiniPlayerBar(
