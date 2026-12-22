@@ -407,5 +407,5 @@ fun mealLook(name: String, sortOrder: Int): MealLook {
     )
 }
 
-/** Bundled offline WebP for a (palette, scene) pair. */
-fun forgeArtRes(family: ForgeFamily, key: String): Int? = ForgeArtResources["${family.key}_$key"]
+/** Bundled offline photo for a lift or meal scene key. */
+fun forgeArtRes(key: String): Int? = ForgeArtResources[key]

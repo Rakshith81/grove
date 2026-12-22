@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,24 +20,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -93,7 +91,7 @@ internal fun ForgeCardShell(
                 else Modifier.border(1.dp, Forge.CardBorder, shape)
             )
     ) {
-        ForgeArtLayer(family = family, keys = artKeys, done = done, kind = kind)
+        ForgeArtLayer(keys = artKeys, done = done, kind = kind)
         Box(
             Modifier
                 .matchParentSize()
@@ -132,92 +130,47 @@ private fun shadeStops(kind: ForgeCardKind): Array<Pair<Float, Color>> =
 
 @Composable
 private fun BoxScope.ForgeArtLayer(
-    family: ForgeFamily,
     keys: List<String>,
     done: Boolean,
     kind: ForgeCardKind
 ) {
-    val resources = keys.mapNotNull { forgeArtRes(family, it) }
+    val resources = keys.mapNotNull { forgeArtRes(it) }
     if (resources.isEmpty()) return
 
-    val fraction = when (kind) {
-        ForgeCardKind.MEAL -> 0.56f
-        ForgeCardKind.RECOVERY -> 0.50f
-        ForgeCardKind.EXERCISE -> if (resources.size > 1) 0.68f else 0.64f
-    }
     val alpha = when (kind) {
-        ForgeCardKind.MEAL -> if (done) 0.40f else 0.90f
-        ForgeCardKind.RECOVERY -> if (done) 0.40f else 0.72f
-        ForgeCardKind.EXERCISE -> if (done) 0.40f else 0.94f
+        ForgeCardKind.MEAL -> if (done) 0.40f else 0.94f
+        ForgeCardKind.RECOVERY -> if (done) 0.40f else 0.82f
+        ForgeCardKind.EXERCISE -> if (done) 0.40f else 0.96f
     }
-    val maskMid = if (kind == ForgeCardKind.MEAL) 0.55f else 0.40f
     val saturation = if (done) 0.55f else 1f
     val colorFilter = remember(saturation) {
         if (saturation >= 1f) null
         else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
     }
+    val tileShape = RoundedCornerShape(9.dp)
+    val tileRatio = if (resources.size > 1) 1f else 720f / 440f
 
-    Box(Modifier.matchParentSize()) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .fillMaxHeight()
-                .fillMaxWidth(fraction)
-                .graphicsLayer {
-                    this.alpha = alpha
-                    compositingStrategy = CompositingStrategy.Offscreen
-                }
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            colorStops = arrayOf(
-                                0f to Color.Transparent,
-                                0.30f to Color.Black.copy(alpha = maskMid),
-                                0.64f to Color.Black,
-                                1f to Color.Black
-                            )
-                        ),
-                        blendMode = BlendMode.DstIn
-                    )
-                }
-        ) {
-            when {
-                resources.size > 1 -> Row(
-                    modifier = Modifier.fillMaxSize().padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(1.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    resources.forEach { res ->
-                        Image(
-                            painter = painterResource(res),
-                            contentDescription = null,
-                            modifier = Modifier.weight(1f).fillMaxHeight(0.94f),
-                            contentScale = ContentScale.Fit,
-                            colorFilter = colorFilter
-                        )
-                    }
-                }
-                kind == ForgeCardKind.MEAL -> Image(
-                    painter = painterResource(resources[0]),
-                    contentDescription = null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterEnd,
-                    colorFilter = colorFilter
-                )
-                else -> Image(
-                    painter = painterResource(resources[0]),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .fillMaxHeight()
-                        .aspectRatio(360f / 220f),
-                    contentScale = ContentScale.Fit,
-                    alignment = Alignment.CenterEnd,
-                    colorFilter = colorFilter
-                )
-            }
+    Row(
+        modifier = Modifier
+            .align(Alignment.CenterEnd)
+            .padding(vertical = 6.dp, horizontal = 5.dp)
+            .height(52.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        resources.take(2).forEach { res ->
+            Image(
+                painter = painterResource(res),
+                contentDescription = null,
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .aspectRatio(tileRatio)
+                    .clip(tileShape)
+                    .alpha(alpha),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center,
+                colorFilter = colorFilter
+            )
         }
     }
 }

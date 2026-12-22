@@ -179,12 +179,21 @@ internal fun ForgeMoreButton(
                 .semantics { contentDescription = optionsLabel },
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = ForgeIcons.Dots,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = Color(0x75F4F1EC)
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x8007080A))
+                    .border(1.dp, Color(0x33FFFFFF), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = ForgeIcons.Dots,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color(0xB8F4F1EC)
+                )
+            }
         }
         DropdownMenu(
             expanded = open,
