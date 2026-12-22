@@ -7,6 +7,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,6 +56,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -584,6 +587,14 @@ private fun PhaseCard(
         targetValue = if (expanded) 180f else 0f,
         label = "phaseChevron"
     )
+    val phasePhotos = remember(exercises) {
+        exercises
+            .sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+            .mapNotNull { exercise ->
+                exerciseArtKeys(exercise.name).firstOrNull()?.let { forgeArtRes(it) }
+            }
+            .distinct()
+    }
 
     Column(
         modifier = Modifier
@@ -614,7 +625,7 @@ private fun PhaseCard(
                     .offset(x = 14.dp, y = 9.dp)
                     .height(if (expanded) 158.dp else 140.dp)
                     .aspectRatio(200f / 220f),
-                tint = accent.copy(alpha = 0.6f)
+                tint = accent.copy(alpha = if (phasePhotos.isNotEmpty()) 0.16f else 0.6f)
             )
             Text(
                 text = phase.number.toString().padStart(2, '0'),
@@ -631,7 +642,12 @@ private fun PhaseCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 15.dp, end = 15.dp, top = 15.dp, bottom = 14.dp)
+                    .padding(
+                        start = 15.dp,
+                        end = 15.dp,
+                        top = 15.dp,
+                        bottom = if (phasePhotos.isNotEmpty()) 68.dp else 14.dp
+                    )
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -722,6 +738,55 @@ private fun PhaseCard(
                     modifier = Modifier.size(14.dp),
                     tint = if (expanded) accent else Color(0xCCF4F1EC)
                 )
+            }
+            if (phasePhotos.isNotEmpty()) {
+                val shown = phasePhotos.take(5)
+                val extra = phasePhotos.size - shown.size
+                val stripShape = RoundedCornerShape(9.dp)
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(start = 15.dp, end = 15.dp, bottom = 12.dp)
+                        .height(46.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    shown.forEachIndexed { index, res ->
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(stripShape)
+                        ) {
+                            Image(
+                                painter = painterResource(res),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            if (index == shown.lastIndex && extra > 0) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color(0x9E07080A)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "+$extra",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color(0xFFF7F4EE)
+                                    )
+                                }
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .border(1.dp, Color(0x30FFFFFF), stripShape)
+                            )
+                        }
+                    }
+                }
             }
         }
         AnimatedVisibility(

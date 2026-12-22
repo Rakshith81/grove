@@ -154,7 +154,7 @@ private fun BoxScope.ForgeArtLayer(
         modifier = Modifier
             .align(Alignment.CenterEnd)
             .padding(vertical = 6.dp, horizontal = 5.dp)
-            .height(52.dp),
+            .height(if (resources.size > 1) 52.dp else 60.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
