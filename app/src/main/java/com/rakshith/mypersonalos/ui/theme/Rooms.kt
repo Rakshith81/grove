@@ -147,7 +147,7 @@ private fun lightRoomPalette(room: Room): RoomPalette = when (room) {
         accent = Color(0xFF3E5F8A), onAccent = Color(0xFFFFFFFF), soft = Color(0xFFE8EDF3), line = Color(0xFFD2DCE7),
         altAccent = Color(0xFF8A5E22), altOnAccent = Color(0xFFFFFFFF), altSoft = Color(0xFFF4E8D6),
         bannerRes = R.drawable.arena_room_cricket, bannerNightRes = R.drawable.arena_room_f1,
-        miniRes = R.drawable.arena_cricket_crest, miniNightRes = R.drawable.arena_f1_crest
+        miniRes = R.drawable.arena_room_cricket, miniNightRes = R.drawable.arena_room_cricket
     )
     Room.WORKSHOP -> RoomPalette(
         isDark = false,
@@ -198,7 +198,7 @@ private fun darkRoomPalette(room: Room): RoomPalette = when (room) {
         accent = Color(0xFFA9C4E4), onAccent = Color(0xFF12202F), soft = Color(0xFF222B33), line = Color(0xFF34414D),
         altAccent = Color(0xFFE8B85C), altOnAccent = Color(0xFF2F1A10), altSoft = Color(0xFF33291F),
         bannerRes = R.drawable.arena_room_f1, bannerNightRes = R.drawable.arena_room_f1,
-        miniRes = R.drawable.arena_f1_crest, miniNightRes = R.drawable.arena_f1_crest
+        miniRes = R.drawable.arena_room_cricket, miniNightRes = R.drawable.arena_room_cricket
     )
     Room.WORKSHOP -> RoomPalette(
         isDark = true,
