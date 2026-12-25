@@ -18,9 +18,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Checklist
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -44,8 +44,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.rakshith.mypersonalos.ui.assistant.AiAssistantScreen
-import com.rakshith.mypersonalos.ui.assistant.AiAssistantViewModel
+import com.rakshith.mypersonalos.ui.arena.ArenaPalette
+import com.rakshith.mypersonalos.ui.arena.ArenaScreen
+import com.rakshith.mypersonalos.ui.arena.ArenaViewModel
 import com.rakshith.mypersonalos.ui.dashboard.DashboardScreen
 import com.rakshith.mypersonalos.ui.dashboard.HabitSummary
 import com.rakshith.mypersonalos.ui.health.Forge
@@ -75,7 +76,7 @@ sealed class Screen(val route: String, val title: String, val icon: ImageVector)
     data object Money : Screen("money", "Money", Icons.Default.AccountBalanceWallet)
     data object Tasks : Screen("tasks", "Tasks", Icons.Default.Checklist)
     data object Fitness : Screen("fitness", "Fitness", Icons.Default.FitnessCenter)
-    data object Assistant : Screen("assistant", "Assistant", Icons.Default.AutoAwesome)
+    data object Arena : Screen("arena", "Arena", Icons.Default.EmojiEvents)
     data object Settings : Screen("settings", "Settings", Icons.Default.Settings)
 }
 
@@ -104,7 +105,9 @@ class MainActivity : ComponentActivity() {
             val navController = rememberNavController()
             val backStackEntry by navController.currentBackStackEntryAsState()
             val onFitness = backStackEntry?.destination?.route == Screen.Fitness.route
-            val lightSystemBars = !darkTheme && !onFitness
+            val onArena = backStackEntry?.destination?.route == Screen.Arena.route
+            val darkChrome = onFitness || onArena
+            val lightSystemBars = !darkTheme && !darkChrome
 
             SideEffect {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -117,7 +120,7 @@ class MainActivity : ComponentActivity() {
                 val moneyViewModel: MoneyViewModel = viewModel()
                 val taskViewModel: TaskViewModel = viewModel()
                 val healthViewModel: HealthViewModel = viewModel()
-                val assistantViewModel: AiAssistantViewModel = viewModel()
+                val arenaViewModel: ArenaViewModel = viewModel()
                 val readingRepository = remember { ReadingRepository(this@MainActivity) }
                 val readingItems by readingRepository.observeItems().collectAsState(initial = emptyList())
                 val brief = remember(readingItems) {
@@ -168,13 +171,15 @@ class MainActivity : ComponentActivity() {
                             openTopLevel(Screen.Money)
                         }
                         normalized == "readlisten" -> openTopLevel(Screen.ReadListen)
-                        normalized == "assistant" -> openTopLevel(Screen.Assistant)
+                        // Old Assistant shortcuts now land on Home.
+                        normalized == "assistant" -> openTopLevel(Screen.Home)
+                        normalized == "arena" -> openTopLevel(Screen.Arena)
                         normalized == "fitness" -> openTopLevel(Screen.Fitness)
                         normalized == "settings" -> openTopLevel(Screen.Settings)
                         else -> {
                             val target = listOf(
                                 Screen.Home, Screen.ReadListen, Screen.Money, Screen.Tasks,
-                                Screen.Fitness, Screen.Assistant
+                                Screen.Fitness, Screen.Arena
                             ).firstOrNull { it.route == normalized }
                             if (target != null) openTopLevel(target)
                         }
@@ -194,10 +199,10 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = if (onFitness) {
-                        Forge.Obsidian
-                    } else {
-                        MaterialTheme.colorScheme.background
+                    containerColor = when {
+                        onFitness -> Forge.Obsidian
+                        onArena -> ArenaPalette.Bg
+                        else -> MaterialTheme.colorScheme.background
                     },
                     bottomBar = {
                         if (playback.mediaId != null) {
@@ -265,7 +270,7 @@ class MainActivity : ComponentActivity() {
                                     onNavigateToTasks = { openTasksSection(TaskSection.TODAY) },
                                     onNavigateToHabits = { openTasksSection(TaskSection.HABITS) },
                                     onNavigateToFitness = { openTopLevel(Screen.Fitness) },
-                                    onNavigateToAssistant = { openTopLevel(Screen.Assistant) },
+                                    onNavigateToArena = { openTopLevel(Screen.Arena) },
                                     onNavigateToReadListen = { openTopLevel(Screen.ReadListen) },
                                     onNavigateToSettings = {
                                         navController.navigate(Screen.Settings.route)
@@ -318,11 +323,9 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            composable(Screen.Assistant.route) {
-                                AiAssistantScreen(
-                                    viewModel = assistantViewModel,
-                                    taskViewModel = taskViewModel,
-                                    moneyViewModel = moneyViewModel,
+                            composable(Screen.Arena.route) {
+                                ArenaScreen(
+                                    viewModel = arenaViewModel,
                                     onOpenMenu = goHome
                                 )
                             }

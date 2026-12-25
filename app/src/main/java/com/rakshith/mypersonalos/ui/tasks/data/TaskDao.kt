@@ -122,24 +122,6 @@ interface TaskDao {
     @Query("DELETE FROM life_records")
     suspend fun deleteAllLifeRecords()
 
-    @Query("SELECT * FROM ai_chat_messages WHERE conversationKey = :conversationKey ORDER BY createdAtMillis ASC")
-    fun observeAiMessages(conversationKey: String): Flow<List<AiChatMessageEntity>>
-
-    @Query("SELECT * FROM ai_chat_messages")
-    suspend fun getAllAiMessages(): List<AiChatMessageEntity>
-
-    @Upsert
-    suspend fun saveAiMessage(message: AiChatMessageEntity)
-
-    @Upsert
-    suspend fun saveAiMessages(messages: List<AiChatMessageEntity>)
-
-    @Query("DELETE FROM ai_chat_messages WHERE conversationKey = :conversationKey")
-    suspend fun clearAiMessages(conversationKey: String)
-
-    @Query("DELETE FROM ai_chat_messages")
-    suspend fun deleteAllAiMessages()
-
     /** Replace every task-side row inside one transaction when a backup is restored. */
     @Transaction
     suspend fun replaceAll(
@@ -147,20 +129,17 @@ interface TaskDao {
         habits: List<HabitEntity>,
         checkIns: List<HabitCheckInEntity>,
         notes: List<TaskNoteEntity>,
-        lifeRecords: List<LifeRecordEntity>,
-        messages: List<AiChatMessageEntity>
+        lifeRecords: List<LifeRecordEntity>
     ) {
         deleteAllTasks()
         deleteAllHabits()
         deleteAllCheckIns()
         deleteAllNotes()
         deleteAllLifeRecords()
-        deleteAllAiMessages()
         saveTasks(tasks)
         saveHabits(habits)
         saveCheckIns(checkIns)
         saveNotes(notes)
         saveLifeRecords(lifeRecords)
-        saveAiMessages(messages)
     }
 }

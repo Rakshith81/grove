@@ -32,6 +32,17 @@ interface HealthDao {
     @Query("UPDATE workout_exercises SET completedWeek = NULL")
     suspend fun resetWeek()
 
+    @Query("UPDATE workout_exercises SET sortOrder = :sortOrder WHERE id = :id AND dayIndex = :dayIndex")
+    suspend fun setExerciseSortOrder(id: String, dayIndex: Int, sortOrder: Int)
+
+    /** Persist a phase's new order as 0..n-1 in one transaction. */
+    @Transaction
+    suspend fun reorderExercises(dayIndex: Int, orderedIds: List<String>) {
+        orderedIds.forEachIndexed { index, id ->
+            setExerciseSortOrder(id, dayIndex, index)
+        }
+    }
+
     @Query("SELECT COUNT(*) FROM workout_exercises")
     suspend fun exerciseCount(): Int
 

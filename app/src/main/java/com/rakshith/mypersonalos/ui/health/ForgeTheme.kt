@@ -264,6 +264,19 @@ private val seededGlyphs = mapOf(
     "Russian Twists / Woodchoppers" to ForgeGlyph.BODYWEIGHT,
     "Rear Delt Fly [Light Pump]" to ForgeGlyph.DUMBBELL,
     "Light Incline Walk / Cycling" to ForgeGlyph.CARDIO,
+    "Flat DB Press" to ForgeGlyph.DUMBBELL,
+    "Front Squat" to ForgeGlyph.BARBELL,
+    "Hack Squat" to ForgeGlyph.MACHINE,
+    "Standing Calf Raise" to ForgeGlyph.MACHINE,
+    "Triceps Pushdowns" to ForgeGlyph.CABLE,
+    "Ab Wheel Rollouts" to ForgeGlyph.BODYWEIGHT,
+    "Plank" to ForgeGlyph.BODYWEIGHT,
+    "Russian Twists" to ForgeGlyph.BODYWEIGHT,
+    "Woodchoppers" to ForgeGlyph.CABLE,
+    "Incline Walk" to ForgeGlyph.CARDIO,
+    "Cycling" to ForgeGlyph.CARDIO,
+    "Walking" to ForgeGlyph.CARDIO,
+    "Light stretching" to ForgeGlyph.RECOVERY,
     RECOVERY_EXERCISE_NAME to ForgeGlyph.RECOVERY
 )
 
@@ -320,6 +333,19 @@ val ExerciseArtKeys: Map<String, List<String>> = mapOf(
     "Russian Twists / Woodchoppers" to listOf("russian_twist", "woodchopper"),
     "Rear Delt Fly [Light Pump]" to listOf("rear_delt_fly"),
     "Light Incline Walk / Cycling" to listOf("incline_walk", "cycling"),
+    "Flat DB Press" to listOf("flat_db_press"),
+    "Front Squat" to listOf("front_squat"),
+    "Hack Squat" to listOf("hack_squat"),
+    "Standing Calf Raise" to listOf("standing_calf_raise"),
+    "Triceps Pushdowns" to listOf("triceps_pushdown"),
+    "Ab Wheel Rollouts" to listOf("ab_wheel"),
+    "Plank" to listOf("plank"),
+    "Russian Twists" to listOf("russian_twist"),
+    "Woodchoppers" to listOf("woodchopper"),
+    "Incline Walk" to listOf("incline_walk"),
+    "Cycling" to listOf("cycling"),
+    "Walking" to listOf("incline_walk"),
+    "Light stretching" to listOf("recovery"),
     RECOVERY_EXERCISE_NAME to listOf("recovery")
 )
 

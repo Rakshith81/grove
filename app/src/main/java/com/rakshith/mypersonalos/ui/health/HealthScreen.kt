@@ -11,6 +11,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -37,10 +40,16 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,10 +65,19 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -70,9 +88,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.rakshith.mypersonalos.ui.common.formatMoney
 import java.time.LocalDate
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 enum class HealthSection { WORKOUT, DIET }
 
@@ -251,7 +273,15 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
     var deletingExercise by remember { mutableStateOf<HealthExercise?>(null) }
     var confirmReset by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf(false) }
-    var expandedMask by rememberSaveable { mutableIntStateOf(1) }
+    var expandedMask by rememberSaveable { mutableIntStateOf(0) }
+
+    // Start every phase collapsed; reset when returning to The Forge.
+    DisposableEffect(Unit) {
+        onDispose { viewModel.markWorkoutLeft() }
+    }
+    LaunchedEffect(Unit) {
+        if (viewModel.consumeWorkoutReset()) expandedMask = 0
+    }
 
     val listState = rememberLazyListState()
     val weekKey = viewModel.weekKey
@@ -295,6 +325,7 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                 exercises = phaseExercises,
                 weekKey = weekKey,
                 expanded = expanded,
+                listState = listState,
                 onToggleExpand = {
                     expandedMask = expandedMask xor (1 shl (phase.number - 1))
                 },
@@ -309,7 +340,10 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                     editingExercise = exercise
                     showExerciseDialog = true
                 },
-                onDelete = { deletingExercise = it }
+                onDelete = { deletingExercise = it },
+                onReorder = { orderedIds ->
+                    viewModel.reorderExercises(phase.day, orderedIds)
+                }
             )
         }
         itemsIndexed(
@@ -350,6 +384,22 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
         ExerciseDialog(
             subtitle = subtitle,
             existing = editingExercise,
+            recommendations = if (editingExercise == null) {
+                ExerciseCatalog.forDay(dialogDay)
+            } else {
+                emptyList()
+            },
+            existingNames = if (editingExercise == null) {
+                viewModel.exercises
+                    .filter { it.dayIndex == dialogDay }
+                    .map { it.name.trim().lowercase() }
+                    .toSet()
+            } else {
+                emptySet()
+            },
+            onQuickAdd = { recommendation ->
+                viewModel.addRecommendedExercise(dialogDay, recommendation)
+            },
             onDismiss = { showExerciseDialog = false },
             onSave = { name, sets, reps, tempo ->
                 viewModel.saveExercise(editingExercise?.id, dialogDay, name, sets, reps, tempo)
@@ -571,17 +621,20 @@ private fun PhaseCard(
     exercises: List<HealthExercise>,
     weekKey: String,
     expanded: Boolean,
+    listState: LazyListState,
     onToggleExpand: () -> Unit,
     onAdd: () -> Unit,
     onToggle: (HealthExercise) -> Unit,
     onEdit: (HealthExercise) -> Unit,
-    onDelete: (HealthExercise) -> Unit
+    onDelete: (HealthExercise) -> Unit,
+    onReorder: (List<String>) -> Unit
 ) {
     val shape = RoundedCornerShape(16.dp)
     val family = phase.family
     val accent = family.accent
     val total = exercises.size
     val doneCount = exercises.count { it.completedWeek == weekKey }
+    val progress = if (total == 0) 0f else doneCount.toFloat() / total
     val setsTotal = exercises.sumOf { setsLower(it.sets) }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -594,6 +647,66 @@ private fun PhaseCard(
                 exerciseArtKeys(exercise.name).firstOrNull()?.let { forgeArtRes(it) }
             }
             .distinct()
+    }
+
+    var reorderMode by remember(phase.number) { mutableStateOf(false) }
+    val reorderIds = remember(phase.number) { mutableStateListOf<String>() }
+    var draggingId by remember(phase.number) { mutableStateOf<String?>(null) }
+    var dragOffsetY by remember(phase.number) { mutableFloatStateOf(0f) }
+    var dragPointerY by remember(phase.number) { mutableFloatStateOf(0f) }
+    var orderChanged by remember(phase.number) { mutableStateOf(false) }
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val viewHeightPx = LocalView.current.height.toFloat().takeIf { it > 0f }
+        ?: with(density) { 800.dp.toPx() }
+    val stepPx = with(density) { (ReorderRowHeight + ReorderRowGap).toPx() }
+    val scrollScope = rememberCoroutineScope()
+    val orderedBySort = remember(exercises) {
+        exercises.sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+    }
+
+    LaunchedEffect(exercises.map { it.id }, reorderMode) {
+        if (reorderMode && draggingId == null) {
+            reorderIds.clear()
+            reorderIds.addAll(orderedBySort.map { it.id })
+        }
+    }
+
+    // Keep scrolling the outer list while a dragged handle sits near the edges.
+    LaunchedEffect(draggingId) {
+        if (draggingId == null) return@LaunchedEffect
+        val edge = with(density) { 120.dp.toPx() }
+        while (isActive) {
+            val y = dragPointerY
+            if (y > 0f) {
+                val delta = when {
+                    y > viewHeightPx - edge ->
+                        ((y - (viewHeightPx - edge)) / edge).coerceIn(0.25f, 1f) * 24f
+                    y < edge -> -(((edge - y) / edge).coerceIn(0.25f, 1f) * 24f)
+                    else -> 0f
+                }
+                if (delta != 0f) listState.scrollBy(delta)
+            }
+            delay(16)
+        }
+    }
+
+    fun persistOrder(ids: List<String>) {
+        if (orderChanged || ids != orderedBySort.map { it.id }) {
+            orderChanged = false
+            onReorder(ids)
+        }
+    }
+
+    fun moveByOne(id: String, delta: Int) {
+        val from = reorderIds.indexOf(id)
+        if (from < 0) return
+        val to = (from + delta).coerceIn(0, reorderIds.lastIndex)
+        if (to == from) return
+        reorderIds.removeAt(from)
+        reorderIds.add(to, id)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        onReorder(reorderIds.toList())
     }
 
     Column(
@@ -646,7 +759,7 @@ private fun PhaseCard(
                         start = 15.dp,
                         end = 15.dp,
                         top = 15.dp,
-                        bottom = if (phasePhotos.isNotEmpty()) 68.dp else 14.dp
+                        bottom = if (phasePhotos.isNotEmpty()) 78.dp else 14.dp
                     )
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -700,21 +813,28 @@ private fun PhaseCard(
                     modifier = Modifier.padding(top = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        exercises.forEach { exercise ->
-                            val on = exercise.completedWeek == weekKey
-                            Box(
-                                Modifier
-                                    .width(18.dp)
-                                    .height(4.dp)
-                                    .clip(CircleShape)
-                                    .background(if (on) accent else Color(0x24FFFFFF))
-                            )
-                        }
+                    Box(
+                        modifier = Modifier
+                            .width(64.dp)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x24FFFFFF))
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
                     }
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(7.dp))
                     Text(
-                        text = if (total > 0 && doneCount == total) "Phase complete" else "$doneCount / $total done",
+                        text = when {
+                            total > 0 && doneCount == total -> "Phase complete · $doneCount / $total this week"
+                            total == 0 -> "0 / 0 done this week"
+                            else -> "$doneCount / $total done this week"
+                        },
                         fontSize = 9.5.sp,
                         color = Color(0x9EF4F1EC),
                         style = TextStyle(fontFeatureSettings = "tnum")
@@ -747,7 +867,7 @@ private fun PhaseCard(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(start = 15.dp, end = 15.dp, bottom = 12.dp)
+                        .padding(start = 15.dp, end = 15.dp, bottom = 14.dp)
                         .height(46.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -809,25 +929,278 @@ private fun PhaseCard(
                     .padding(start = 11.dp, end = 11.dp, top = 11.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                if (exercises.isEmpty()) {
-                    ForgeEmptyBox("No exercises yet. Add the first one.")
-                } else {
-                    exercises.forEachIndexed { index, exercise ->
-                        ExerciseRow(
-                            exercise = exercise,
-                            family = family,
-                            variant = index,
-                            done = exercise.completedWeek == weekKey,
-                            onToggle = { onToggle(exercise) },
-                            onEdit = { onEdit(exercise) },
-                            onDelete = { onDelete(exercise) }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 1.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = when {
+                            total == 0 -> "No lifts yet · Add recommended"
+                            else -> if (total == 1) "1 lift in this phase" else "$total lifts in this phase"
+                        },
+                        modifier = Modifier.weight(1f),
+                        fontSize = 9.5.sp,
+                        letterSpacing = 0.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Forge.Muted
+                    )
+                    if (total > 1) {
+                        ForgeLinkButton(
+                            text = if (reorderMode) "Done" else "Reorder",
+                            onClick = {
+                                if (reorderMode) {
+                                    draggingId = null
+                                    dragOffsetY = 0f
+                                    reorderMode = false
+                                } else {
+                                    reorderIds.clear()
+                                    reorderIds.addAll(orderedBySort.map { it.id })
+                                    orderChanged = false
+                                    reorderMode = true
+                                }
+                            }
                         )
                     }
                 }
-                ForgeAddRow(
-                    label = "Add exercise to ${phase.title}",
-                    accent = accent,
-                    onClick = onAdd
+                if (reorderMode) {
+                    Text(
+                        text = "Drag the handle to reorder. TalkBack users can use Move up / Move down actions. Order saves automatically.",
+                        modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp),
+                        fontSize = 9.5.sp,
+                        lineHeight = 13.5.sp,
+                        color = Color(0x80F4F1EC)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(ReorderRowGap)) {
+                        reorderIds.forEachIndexed { index, id ->
+                            val exercise = exercises.firstOrNull { it.id == id } ?: return@forEachIndexed
+                            key(exercise.id) {
+                                ReorderExerciseRow(
+                                    exercise = exercise,
+                                    index = index,
+                                    accent = accent,
+                                    isDragging = draggingId == exercise.id,
+                                    dragOffsetY = if (draggingId == exercise.id) dragOffsetY else 0f,
+                                    canMoveUp = index > 0,
+                                    canMoveDown = index < reorderIds.lastIndex,
+                                    onMoveUp = { moveByOne(exercise.id, -1) },
+                                    onMoveDown = { moveByOne(exercise.id, 1) },
+                                    onDragStart = {
+                                        draggingId = exercise.id
+                                        dragOffsetY = 0f
+                                        orderChanged = false
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    },
+                                    onDrag = { dy, pointerY ->
+                                        if (draggingId == exercise.id) {
+                                            dragOffsetY += dy
+                                            dragPointerY = pointerY
+                                            val current = reorderIds.indexOf(exercise.id)
+                                            if (current >= 0) {
+                                                val steps = (dragOffsetY / stepPx).roundToInt()
+                                                if (steps != 0) {
+                                                    val target = (current + steps)
+                                                        .coerceIn(0, reorderIds.lastIndex)
+                                                    if (target != current) {
+                                                        reorderIds.removeAt(current)
+                                                        reorderIds.add(target, exercise.id)
+                                                        dragOffsetY -= (target - current) * stepPx
+                                                        orderChanged = true
+                                                        haptic.performHapticFeedback(
+                                                            HapticFeedbackType.TextHandleMove
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        if (draggingId == exercise.id) {
+                                            draggingId = null
+                                            dragOffsetY = 0f
+                                            dragPointerY = 0f
+                                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                            persistOrder(reorderIds.toList())
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        if (draggingId == exercise.id) {
+                                            draggingId = null
+                                            dragOffsetY = 0f
+                                            dragPointerY = 0f
+                                            orderChanged = false
+                                            reorderIds.clear()
+                                            reorderIds.addAll(orderedBySort.map { it.id })
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                    ForgeGhostButton(
+                        text = "Done reordering",
+                        onClick = {
+                            draggingId = null
+                            dragOffsetY = 0f
+                            reorderMode = false
+                        },
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                } else {
+                    if (exercises.isEmpty()) {
+                        ForgeEmptyBox("No lifts yet · Add recommended")
+                    } else {
+                        exercises.forEachIndexed { index, exercise ->
+                            ExerciseRow(
+                                exercise = exercise,
+                                family = family,
+                                variant = index,
+                                done = exercise.completedWeek == weekKey,
+                                onToggle = { onToggle(exercise) },
+                                onEdit = { onEdit(exercise) },
+                                onDelete = { onDelete(exercise) }
+                            )
+                        }
+                    }
+                    ForgeAddRow(
+                        label = if (exercises.isEmpty()) {
+                            "Add recommended to ${phase.title}"
+                        } else {
+                            "Add exercise to ${phase.title}"
+                        },
+                        accent = accent,
+                        onClick = onAdd
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val ReorderRowHeight = 54.dp
+private val ReorderRowGap = 4.dp
+
+@Composable
+private fun ReorderExerciseRow(
+    exercise: HealthExercise,
+    index: Int,
+    accent: Color,
+    isDragging: Boolean,
+    dragOffsetY: Float,
+    canMoveUp: Boolean,
+    canMoveDown: Boolean,
+    onMoveUp: () -> Unit,
+    onMoveDown: () -> Unit,
+    onDragStart: () -> Unit,
+    onDrag: (dy: Float, pointerY: Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var handleY by remember { mutableFloatStateOf(0f) }
+    val rowShape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(ReorderRowHeight)
+            .zIndex(if (isDragging) 1f else 0f)
+            .graphicsLayer { translationY = dragOffsetY }
+            .clip(rowShape)
+            .background(
+                if (isDragging) Color(0xFF1B222B) else Color(0xB30B0E12)
+            )
+            .border(
+                1.dp,
+                if (isDragging) accent.copy(alpha = 0.75f) else Color(0x17FFFFFF),
+                rowShape
+            )
+            .padding(start = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = (index + 1).toString().padStart(2, '0'),
+            fontFamily = ForgeDisplay,
+            fontWeight = FontWeight.Bold,
+            fontSize = 18.sp,
+            color = if (isDragging) accent else Color(0x66F4F1EC),
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+            Text(
+                text = exercise.name,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Forge.OnCard,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = volumePlain(exercise.sets, exercise.reps, exercise.tempo).ifBlank {
+                    listOf(exercise.sets, exercise.reps).filter { it != "—" }.joinToString(" × ")
+                }.ifBlank { "No volume set" },
+                modifier = Modifier.padding(top = 1.dp),
+                fontSize = 9.5.sp,
+                color = Color(0x8CF4F1EC),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxHeight()
+                .width(48.dp)
+                .onGloballyPositioned { handleY = it.positionInRoot().y }
+                .pointerInput(exercise.id) {
+                    detectDragGestures(
+                        onDragStart = { onDragStart() },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            onDrag(dragAmount.y, handleY + change.position.y)
+                        },
+                        onDragEnd = { onDragEnd() },
+                        onDragCancel = { onDragCancel() }
+                    )
+                }
+                .semantics {
+                    contentDescription = "Reorder ${exercise.name}"
+                    customActions = listOf(
+                        CustomAccessibilityAction("Move up") {
+                            if (canMoveUp) {
+                                onMoveUp()
+                                true
+                            } else {
+                                false
+                            }
+                        },
+                        CustomAccessibilityAction("Move down") {
+                            if (canMoveDown) {
+                                onMoveDown()
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                    )
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(if (isDragging) accent.copy(alpha = 0.22f) else Color(0x14FFFFFF))
+                    .border(
+                        1.dp,
+                        if (isDragging) accent.copy(alpha = 0.7f) else Color(0x24FFFFFF),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = ForgeIcons.Drag,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = if (isDragging) accent else Color(0xB8F4F1EC)
                 )
             }
         }
@@ -856,12 +1229,16 @@ private fun ExerciseRow(
     ForgeCardShell(
         family = family,
         variant = variant,
-        artKeys = artKeys,
         done = done,
         kind = ForgeCardKind.EXERCISE
     ) {
-        ForgeGlyphBox(glyph = glyph, accent = family.accent, dimmed = done)
-        Spacer(Modifier.width(8.dp))
+        ForgePhotoThumb(
+            artKeys = artKeys,
+            glyph = glyph,
+            accent = family.accent,
+            dimmed = done
+        )
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f).padding(end = 2.dp)) {
             ForgeCardTitle(text = exercise.name, done = done)
             if (meta.text.isNotEmpty()) {
@@ -911,12 +1288,16 @@ private fun RecoveryCard(
     ForgeCardShell(
         family = ForgeFamily.TITANIUM,
         variant = variant,
-        artKeys = artKeys,
         done = done,
         kind = ForgeCardKind.RECOVERY
     ) {
-        ForgeGlyphBox(glyph = glyph, accent = Forge.Steel, dimmed = done)
-        Spacer(Modifier.width(8.dp))
+        ForgePhotoThumb(
+            artKeys = artKeys,
+            glyph = glyph,
+            accent = Forge.Steel,
+            dimmed = done
+        )
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f).padding(end = 2.dp)) {
             Text(
                 text = "Recovery · Day 7 · not a phase".uppercase(),
@@ -965,6 +1346,9 @@ private fun RecoveryCard(
 private fun ExerciseDialog(
     subtitle: String,
     existing: HealthExercise?,
+    recommendations: List<RecommendedExercise>,
+    existingNames: Set<String>,
+    onQuickAdd: (RecommendedExercise) -> Unit,
     onDismiss: () -> Unit,
     onSave: (name: String, sets: String, reps: String, tempo: String) -> Unit
 ) {
@@ -978,6 +1362,7 @@ private fun ExerciseDialog(
     var tempo by remember(existing) {
         mutableStateOf(existing?.tempo?.takeIf { it != "—" }.orEmpty())
     }
+    val haptic = LocalHapticFeedback.current
 
     ForgeAlertDialog(
         title = if (existing == null) "Add exercise" else "Edit exercise",
@@ -992,6 +1377,99 @@ private fun ExerciseDialog(
         },
         dismissButton = { ForgeGhostButton("Cancel", onClick = onDismiss) }
     ) {
+        if (existing == null && recommendations.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(
+                    text = "Recommended · one tap to add",
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Forge.Amber
+                )
+                recommendations.forEach { rec ->
+                    val added = rec.name.trim().lowercase() in existingNames
+                    val rowShape = RoundedCornerShape(10.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(rowShape)
+                            .background(if (added) Color(0x08FFFFFF) else Color(0x12FFFFFF))
+                            .border(1.dp, if (added) Color(0x14FFFFFF) else Color(0x28FFFFFF), rowShape)
+                            .clickable(enabled = !added, role = Role.Button) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onQuickAdd(rec)
+                            }
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (added) Color(0x14FFFFFF) else Color(0x29FFB547)
+                                )
+                                .border(
+                                    1.dp,
+                                    if (added) Color(0x24FFFFFF) else Color(0x66FFB547),
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (added) ForgeIcons.Check else ForgeIcons.Plus,
+                                contentDescription = null,
+                                modifier = Modifier.size(12.dp),
+                                tint = if (added) Forge.Muted else Forge.Amber
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = rec.name,
+                                fontSize = 11.5.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (added) Forge.Dim else Forge.Text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = recommendedMeta(rec),
+                                modifier = Modifier.padding(top = 1.dp),
+                                fontSize = 9.sp,
+                                lineHeight = 12.sp,
+                                color = Forge.Muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = if (added) "Added" else "Add",
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
+                            color = if (added) Forge.Dim else Forge.Amber
+                        )
+                    }
+                }
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp, bottom = 2.dp)
+                        .height(1.dp)
+                        .background(Color(0x17FFFFFF))
+                )
+                Text(
+                    text = "Or add a custom lift",
+                    fontSize = 9.sp,
+                    letterSpacing = 1.1.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0x80F4F1EC)
+                )
+            }
+        }
         ForgeTextField(
             value = name,
             onValueChange = { name = it },
@@ -1020,6 +1498,18 @@ private fun ExerciseDialog(
             label = "Tempo / notes",
             placeholder = "3:1:2:1"
         )
+    }
+}
+
+private fun recommendedMeta(rec: RecommendedExercise): String = buildString {
+    if (rec.sets.isNotBlank() && rec.sets != "—") append(rec.sets)
+    if (rec.reps.isNotBlank() && rec.reps != "—") {
+        if (isNotEmpty()) append(" × ")
+        append(rec.reps)
+    }
+    if (rec.tempo.isNotBlank() && rec.tempo != "—") {
+        if (isNotEmpty()) append("  ·  ")
+        append(rec.tempo)
     }
 }
 
@@ -1453,12 +1943,16 @@ private fun MealRow(
     ForgeCardShell(
         family = look.family,
         variant = look.variant,
-        artKeys = listOf(look.artKey),
         done = done,
         kind = ForgeCardKind.MEAL
     ) {
-        ForgeGlyphBox(glyph = look.glyph, accent = look.family.accent, dimmed = done)
-        Spacer(Modifier.width(8.dp))
+        ForgePhotoThumb(
+            artKeys = listOf(look.artKey),
+            glyph = look.glyph,
+            accent = look.family.accent,
+            dimmed = done
+        )
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f).padding(end = 4.dp)) {
             ForgeCardTitle(text = meal.name, done = done)
             Text(

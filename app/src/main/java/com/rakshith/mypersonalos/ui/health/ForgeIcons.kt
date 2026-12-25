@@ -43,6 +43,7 @@ object ForgeIcons {
     )
     val Edit = lineIcon("edit", "M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4")
     val Trash = lineIcon("trash", "M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5")
+    val Drag = lineIcon("drag", "M8 7h8M8 12h8M8 17h8", strokeWidth = 2f)
 
     fun forGlyph(glyph: ForgeGlyph): ImageVector = when (glyph) {
         ForgeGlyph.DUMBBELL -> Dumbbell

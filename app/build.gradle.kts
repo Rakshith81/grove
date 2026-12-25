@@ -24,8 +24,8 @@ android {
         applicationId = "com.rakshith.mypersonalos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "2.2.1"
+        versionCode = 11
+        versionName = "2.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -81,6 +81,7 @@ dependencies {
     implementation(libs.guava)
     implementation(libs.coil.compose)
     testImplementation(libs.junit)
+    testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

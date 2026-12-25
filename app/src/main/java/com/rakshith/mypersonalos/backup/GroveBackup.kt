@@ -9,7 +9,6 @@ import com.rakshith.mypersonalos.ui.money.data.FinanceDatabase
 import com.rakshith.mypersonalos.ui.money.data.InvestmentContributionEntity
 import com.rakshith.mypersonalos.ui.money.data.MoneyTransactionEntity
 import com.rakshith.mypersonalos.ui.money.data.MonthlyBudgetEntity
-import com.rakshith.mypersonalos.ui.tasks.data.AiChatMessageEntity
 import com.rakshith.mypersonalos.ui.tasks.data.HabitCheckInEntity
 import com.rakshith.mypersonalos.ui.tasks.data.HabitEntity
 import com.rakshith.mypersonalos.ui.tasks.data.LifeRecordEntity
@@ -84,7 +83,6 @@ object GroveBackup {
                     .put("checkIns", taskDao.getAllCheckIns().toJsonArray { it.toJson() })
                     .put("notes", taskDao.getAllNotes().toJsonArray { it.toJson() })
                     .put("lifeRecords", taskDao.getAllLifeRecords().toJsonArray { it.toJson() })
-                    .put("chatMessages", taskDao.getAllAiMessages().toJsonArray { it.toJson() })
             )
             .put(
                 "health",
@@ -115,7 +113,8 @@ object GroveBackup {
         val checkIns = tasks.objects("checkIns") { it.toCheckIn() }
         val notes = tasks.objects("notes") { it.toNote() }
         val lifeRecords = tasks.objects("lifeRecords") { it.toLifeRecord() }
-        val chatMessages = tasks.objects("chatMessages") { it.toChatMessage() }
+        // Old backups may still carry a "chatMessages" array from the removed
+        // Assistant; it is intentionally ignored instead of failing the restore.
         val exercises = health.objects("exercises") { it.toExercise() }
         val meals = health.objects("meals") { it.toMeal() }
 
@@ -124,7 +123,7 @@ object GroveBackup {
 
         val database = TaskDatabase.get(context)
         val previousTasks = database.taskDao().getAllTasks()
-        database.taskDao().replaceAll(taskRows, habits, checkIns, notes, lifeRecords, chatMessages)
+        database.taskDao().replaceAll(taskRows, habits, checkIns, notes, lifeRecords)
         database.healthDao().replaceAll(exercises, meals)
 
         // Rebuild alarms so notifications match the restored schedule instead of
@@ -330,21 +329,6 @@ object GroveBackup {
         detail = optString("detail"),
         metricOne = nullableLong("metricOne"),
         metricTwo = nullableDouble("metricTwo"),
-        createdAtMillis = optLong("createdAtMillis")
-    )
-
-    private fun AiChatMessageEntity.toJson() = JSONObject()
-        .put("id", id)
-        .put("conversationKey", conversationKey)
-        .put("sender", sender)
-        .put("text", text)
-        .put("createdAtMillis", createdAtMillis)
-
-    private fun JSONObject.toChatMessage() = AiChatMessageEntity(
-        id = requiredId(),
-        conversationKey = requiredString("conversationKey"),
-        sender = optString("sender"),
-        text = optString("text"),
         createdAtMillis = optLong("createdAtMillis")
     )
 

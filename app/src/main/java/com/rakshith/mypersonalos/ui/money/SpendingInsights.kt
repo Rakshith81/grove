@@ -12,7 +12,7 @@ import kotlin.math.abs
  * Deterministic reading of a month's entries.
  *
  * Everything here is arithmetic over records already on the phone: no model,
- * no network, no stored derived data. The assistant and the Insights tab both
+ * no network, no stored derived data. The Insights tab and the
  * use it, so advice and the chart above it can never disagree.
  */
 enum class InsightTone { POSITIVE, NEUTRAL, WATCH }

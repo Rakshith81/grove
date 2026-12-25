@@ -54,12 +54,3 @@ data class LifeRecordEntity(
     val metricTwo: Double?,
     val createdAtMillis: Long
 )
-
-@Entity(tableName = "ai_chat_messages", indices = [Index(value = ["conversationKey", "createdAtMillis"])])
-data class AiChatMessageEntity(
-    @PrimaryKey val id: String,
-    val conversationKey: String,
-    val sender: String,
-    val text: String,
-    val createdAtMillis: Long
-)

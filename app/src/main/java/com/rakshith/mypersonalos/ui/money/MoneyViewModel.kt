@@ -65,7 +65,7 @@ class MoneyViewModel(application: Application) : AndroidViewModel(application) {
     val monthInvestedPaise: Long
         get() = _investments.filter { epochToLocalDate(it.dateMillis).let(YearMonth::from) == selectedMonth }.sumOf { it.amountPaise }
 
-    // Total and current-month values used by the dashboard and assistant.
+    // Total and current-month values used by the dashboard.
     val totalIncomePaise: Long get() = _transactions.filter { it.isIncome }.sumOf { it.amountPaise }
     val totalExpensePaise: Long get() = _transactions.filterNot { it.isIncome }.sumOf { it.amountPaise }
     val totalInvestedPaise: Long get() = _investments.sumOf { it.amountPaise }

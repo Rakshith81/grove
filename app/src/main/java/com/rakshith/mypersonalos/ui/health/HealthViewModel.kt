@@ -33,6 +33,19 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
     var proteinTargetGrams by mutableIntStateOf(preferences.proteinTargetGrams)
         private set
 
+    /** Set when the user leaves The Forge so the next entry starts collapsed. */
+    private var resetExpansionOnNextEntry = false
+
+    fun markWorkoutLeft() {
+        resetExpansionOnNextEntry = true
+    }
+
+    fun consumeWorkoutReset(): Boolean {
+        val value = resetExpansionOnNextEntry
+        resetExpansionOnNextEntry = false
+        return value
+    }
+
     init {
         viewModelScope.launch {
             dao.observeExercises().collect { rows ->
@@ -92,6 +105,28 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
 
     fun deleteExercise(id: String) {
         viewModelScope.launch(Dispatchers.IO) { dao.deleteExercise(id) }
+    }
+
+    /** One-tap recommended lift, with a duplicate guard. */
+    fun addRecommendedExercise(dayIndex: Int, recommendation: RecommendedExercise) {
+        val day = dayIndex.coerceIn(1, 7)
+        val alreadyThere = _exercises.any {
+            it.dayIndex == day && it.name.trim().equals(recommendation.name.trim(), ignoreCase = true)
+        }
+        if (alreadyThere) return
+        saveExercise(
+            existingId = null,
+            dayIndex = day,
+            name = recommendation.name,
+            sets = recommendation.sets,
+            reps = recommendation.reps,
+            tempo = recommendation.tempo
+        )
+    }
+
+    fun reorderExercises(dayIndex: Int, orderedIds: List<String>) {
+        if (orderedIds.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) { dao.reorderExercises(dayIndex, orderedIds) }
     }
 
     fun resetWeek() {

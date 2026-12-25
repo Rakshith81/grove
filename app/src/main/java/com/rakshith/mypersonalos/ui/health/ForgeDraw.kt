@@ -5,17 +5,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.cos
@@ -47,15 +49,15 @@ import kotlin.math.sin
 internal enum class ForgeCardKind { EXERCISE, MEAL, RECOVERY }
 
 /**
- * The shared shell for every checklist card: layered gradient, material
- * pattern, the lift/food illustration on the right, a dark readability shade
- * and the content row on top. Art is decorative and never intercepts touches.
+ * The shared shell for every checklist card: layered gradient and material
+ * pattern behind the content row. Lift/food photos are drawn by
+ * [ForgePhotoThumb] at the leading edge of the row, so controls and the title
+ * never overlap the picture.
  */
 @Composable
 internal fun ForgeCardShell(
     family: ForgeFamily,
     variant: Int,
-    artKeys: List<String>,
     done: Boolean,
     kind: ForgeCardKind,
     modifier: Modifier = Modifier,
@@ -91,11 +93,19 @@ internal fun ForgeCardShell(
                 else Modifier.border(1.dp, Forge.CardBorder, shape)
             )
     ) {
-        ForgeArtLayer(keys = artKeys, done = done, kind = kind)
+        // Soft readability wash behind the leading photo and text.
         Box(
             Modifier
                 .matchParentSize()
-                .drawBehind { drawRect(Brush.horizontalGradient(*shadeStops(kind))) }
+                .drawBehind {
+                    drawRect(
+                        Brush.horizontalGradient(
+                            0f to Color(0x6B07080A),
+                            0.62f to Color(0x1407080A),
+                            1f to Color.Transparent
+                        )
+                    )
+                }
         )
         Row(
             modifier = Modifier
@@ -111,65 +121,85 @@ internal fun ForgeCardShell(
     }
 }
 
-private fun shadeStops(kind: ForgeCardKind): Array<Pair<Float, Color>> =
-    if (kind == ForgeCardKind.MEAL) {
-        arrayOf(
-            0f to Color(0xE608090B),
-            0.46f to Color(0xB308090B),
-            0.66f to Color(0x1F08090B),
-            0.80f to Color.Transparent
-        )
-    } else {
-        arrayOf(
-            0f to Color(0xE008090B),
-            0.38f to Color(0xB808090B),
-            0.56f to Color(0x4208090B),
-            0.72f to Color.Transparent
-        )
-    }
-
+/**
+ * Leading photo thumbnail for a lift, recovery item or meal. Single-photo rows
+ * use a 60dp square tile; two-photo combination lifts use a compact diptych
+ * that leaves room for the title on 360dp-wide phones. The small accent glyph
+ * badge sits on the photo corner. Missing art falls back to a glyph tile.
+ */
 @Composable
-private fun BoxScope.ForgeArtLayer(
-    keys: List<String>,
-    done: Boolean,
-    kind: ForgeCardKind
+internal fun ForgePhotoThumb(
+    artKeys: List<String>,
+    glyph: ForgeGlyph,
+    accent: Color,
+    dimmed: Boolean,
+    modifier: Modifier = Modifier,
+    singleWidth: Dp = 60.dp,
+    comboWidth: Dp = 44.dp
 ) {
-    val resources = keys.mapNotNull { forgeArtRes(it) }
-    if (resources.isEmpty()) return
-
-    val alpha = when (kind) {
-        ForgeCardKind.MEAL -> if (done) 0.40f else 0.94f
-        ForgeCardKind.RECOVERY -> if (done) 0.40f else 0.82f
-        ForgeCardKind.EXERCISE -> if (done) 0.40f else 0.96f
-    }
-    val saturation = if (done) 0.55f else 1f
-    val colorFilter = remember(saturation) {
-        if (saturation >= 1f) null
-        else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(saturation) })
-    }
+    val resources = remember(artKeys) { artKeys.mapNotNull { forgeArtRes(it) }.take(2) }
     val tileShape = RoundedCornerShape(9.dp)
-    val tileRatio = if (resources.size > 1) 1f else 720f / 440f
-
-    Row(
-        modifier = Modifier
-            .align(Alignment.CenterEnd)
-            .padding(vertical = 6.dp, horizontal = 5.dp)
-            .height(if (resources.size > 1) 52.dp else 60.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        resources.take(2).forEach { res ->
-            Image(
-                painter = painterResource(res),
-                contentDescription = null,
+    val alpha = if (dimmed) 0.40f else 0.96f
+    val colorFilter = remember(dimmed) {
+        if (!dimmed) null
+        else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.55f) })
+    }
+    val height = if (resources.size > 1) 52.dp else 60.dp
+    Box(modifier = modifier.height(height)) {
+        if (resources.isEmpty()) {
+            Box(
                 modifier = Modifier
+                    .width(singleWidth)
                     .fillMaxHeight()
-                    .aspectRatio(tileRatio)
                     .clip(tileShape)
-                    .alpha(alpha),
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.Center,
-                colorFilter = colorFilter
+                    .background(Color(0x9907080A))
+                    .border(1.dp, Color(0x24FFFFFF), tileShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = ForgeIcons.forGlyph(glyph),
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp),
+                    tint = accent.copy(alpha = if (dimmed) 0.5f else 1f)
+                )
+            }
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                resources.forEach { res ->
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .width(if (resources.size > 1) comboWidth else singleWidth)
+                            .fillMaxHeight()
+                            .clip(tileShape)
+                            .border(1.dp, Color(0x2EFFFFFF), tileShape)
+                            .alpha(alpha),
+                        contentScale = ContentScale.Crop,
+                        alignment = Alignment.Center,
+                        colorFilter = colorFilter
+                    )
+                }
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 3.dp, bottom = 3.dp)
+                .size(19.dp)
+                .clip(CircleShape)
+                .background(Color(0xE60A0C0F))
+                .border(1.dp, accent.copy(alpha = 0.58f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = ForgeIcons.forGlyph(glyph),
+                contentDescription = null,
+                modifier = Modifier.size(11.dp),
+                tint = accent
             )
         }
     }

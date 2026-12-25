@@ -61,7 +61,7 @@ import java.util.Locale
  * There is no green anywhere in the stack.
  */
 enum class Room {
-    HALLWAY, MONEY, LIBRARY, STUDIO, NOOK, DESK, WORKSHOP
+    HALLWAY, MONEY, LIBRARY, STUDIO, NOOK, ARENA, WORKSHOP
 }
 
 val Room.eyebrow: String
@@ -71,7 +71,7 @@ val Room.eyebrow: String
         Room.LIBRARY -> "The Library"
         Room.STUDIO -> "The Studio"
         Room.NOOK -> "The Nook"
-        Room.DESK -> "The Writing Desk"
+        Room.ARENA -> "The Arena"
         Room.WORKSHOP -> "The Workshop"
     }
 
@@ -82,7 +82,7 @@ val Room.number: String
         Room.LIBRARY -> "03"
         Room.STUDIO -> "04"
         Room.NOOK -> "05"
-        Room.DESK -> "06"
+        Room.ARENA -> "06"
         Room.WORKSHOP -> "07"
     }
 
@@ -142,12 +142,12 @@ private fun lightRoomPalette(room: Room): RoomPalette = when (room) {
         bannerRes = R.drawable.room_nook, bannerNightRes = R.drawable.room_nook_night,
         miniRes = null, miniNightRes = null
     )
-    Room.DESK -> RoomPalette(
+    Room.ARENA -> RoomPalette(
         isDark = false,
-        accent = Color(0xFF5F4A6E), onAccent = Color(0xFFFFFFFF), soft = Color(0xFFEDE6F0), line = Color(0xFFDCD0E4),
+        accent = Color(0xFF3E5F8A), onAccent = Color(0xFFFFFFFF), soft = Color(0xFFE8EDF3), line = Color(0xFFD2DCE7),
         altAccent = Color(0xFF8A5E22), altOnAccent = Color(0xFFFFFFFF), altSoft = Color(0xFFF4E8D6),
-        bannerRes = R.drawable.room_desk, bannerNightRes = R.drawable.room_desk_night,
-        miniRes = R.drawable.mini_assistant, miniNightRes = R.drawable.mini_assistant_night
+        bannerRes = R.drawable.arena_room_cricket, bannerNightRes = R.drawable.arena_room_f1,
+        miniRes = R.drawable.arena_cricket_crest, miniNightRes = R.drawable.arena_f1_crest
     )
     Room.WORKSHOP -> RoomPalette(
         isDark = false,
@@ -193,12 +193,12 @@ private fun darkRoomPalette(room: Room): RoomPalette = when (room) {
         bannerRes = R.drawable.room_nook_night, bannerNightRes = R.drawable.room_nook_night,
         miniRes = null, miniNightRes = null
     )
-    Room.DESK -> RoomPalette(
+    Room.ARENA -> RoomPalette(
         isDark = true,
-        accent = Color(0xFFC7B2DC), onAccent = Color(0xFF251B32), soft = Color(0xFF2A2433), line = Color(0xFF3E354A),
+        accent = Color(0xFFA9C4E4), onAccent = Color(0xFF12202F), soft = Color(0xFF222B33), line = Color(0xFF34414D),
         altAccent = Color(0xFFE8B85C), altOnAccent = Color(0xFF2F1A10), altSoft = Color(0xFF33291F),
-        bannerRes = R.drawable.room_desk_night, bannerNightRes = R.drawable.room_desk_night,
-        miniRes = R.drawable.mini_assistant_night, miniNightRes = R.drawable.mini_assistant_night
+        bannerRes = R.drawable.arena_room_f1, bannerNightRes = R.drawable.arena_room_f1,
+        miniRes = R.drawable.arena_f1_crest, miniNightRes = R.drawable.arena_f1_crest
     )
     Room.WORKSHOP -> RoomPalette(
         isDark = true,

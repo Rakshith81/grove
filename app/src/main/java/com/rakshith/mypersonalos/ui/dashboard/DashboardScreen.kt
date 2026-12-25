@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.ChevronRight
@@ -116,7 +115,7 @@ fun DashboardScreen(
     onNavigateToMoney: () -> Unit,
     onNavigateToTasks: () -> Unit,
     onNavigateToFitness: () -> Unit,
-    onNavigateToAssistant: () -> Unit,
+    onNavigateToArena: () -> Unit,
     onNavigateToReadListen: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onAddExpense: () -> Unit,
@@ -215,9 +214,9 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     SpaceTile(
-                        room = Room.DESK,
-                        label = "Assistant",
-                        onClick = onNavigateToAssistant,
+                        room = Room.ARENA,
+                        label = "Arena",
+                        onClick = onNavigateToArena,
                         modifier = Modifier.weight(1f)
                     )
                     SpaceTile(

@@ -47,3 +47,12 @@ from the network.
 | `standing_calf_raise` | [13965343](https://www.pexels.com/photo/13965343/) |
 | `triceps_pushdown` | [5327498](https://www.pexels.com/photo/5327498/) |
 | `woodchopper` | [20418607](https://www.pexels.com/photo/20418607/) |
+
+## Arena photos
+
+The Arena (Cricket and Formula 1) uses real, freely licensed photographs
+from Wikimedia Commons instead of Pexels. Their sources, authors, licenses
+and crops are listed in [ARENA_PHOTO_CREDITS.md](ARENA_PHOTO_CREDITS.md),
+and attribution is shown in the expandable photo-credits footer at the
+bottom of each Arena tab. Like the Forge & Fuel photos, all Arena photos
+are bundled offline in the APK.

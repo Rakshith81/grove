@@ -31,10 +31,10 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Repeat
@@ -288,13 +288,6 @@ fun SettingsScreen(
             }
             item {
                 SettingsCard(
-                    icon = Icons.Default.Mic,
-                    title = "Voice and assistant",
-                    body = "Voice input uses Android's on-device speech service when supported. The assistant works with built-in commands and keeps your conversation on this phone."
-                )
-            }
-            item {
-                SettingsCard(
                     icon = Icons.Default.FitnessCenter,
                     title = "Fitness and diet",
                     body = "The seven-day workout checklist, exercise list, protein target and meal plan live only on this phone. Protein values and food costs are estimates you can edit; they are not medical or financial advice."
@@ -305,6 +298,13 @@ fun SettingsScreen(
                     icon = Icons.Default.AutoStories,
                     title = "Read & Listen",
                     body = "News and podcast feeds you choose are fetched directly from publishers over HTTPS. Headlines are cached on this phone, articles open in your browser, and recommendations are ranked locally. No account, no analytics and no tracking."
+                )
+            }
+            item {
+                SettingsCard(
+                    icon = Icons.Default.EmojiEvents,
+                    title = "Arena",
+                    body = "Cricket scores and Formula 1 results, standings and news are fetched directly from public ESPNcricinfo, Formula1.com and Jolpica feeds when you open Arena or pull to refresh. The last response stays cached on this phone for offline viewing. No account, no API key, no analytics."
                 )
             }
             item {
@@ -348,7 +348,7 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                "Your finance, task and fitness records stay in private Room databases inside this app and are never uploaded. Read & Listen only fetches the public feeds you follow; finance data never touches any network or AI service.",
+                                "Your finance, task and fitness records stay in private Room databases inside this app and are never uploaded. Read & Listen and Arena only fetch public feeds you choose; finance data never touches any network.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

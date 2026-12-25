@@ -17,11 +17,10 @@ import com.rakshith.mypersonalos.ui.health.data.WorkoutExerciseEntity
         HabitCheckInEntity::class,
         TaskNoteEntity::class,
         LifeRecordEntity::class,
-        AiChatMessageEntity::class,
         WorkoutExerciseEntity::class,
         DietMealEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class TaskDatabase : RoomDatabase() {
@@ -83,6 +82,11 @@ abstract class TaskDatabase : RoomDatabase() {
                 )
             }
         }
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS ai_chat_messages")
+            }
+        }
         @Volatile private var instance: TaskDatabase? = null
 
         fun get(context: Context): TaskDatabase = instance ?: synchronized(this) {
@@ -90,7 +94,7 @@ abstract class TaskDatabase : RoomDatabase() {
                 context.applicationContext,
                 TaskDatabase::class.java,
                 "mypersonalos-tasks.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
         }
     }
 }
