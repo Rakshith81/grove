@@ -288,8 +288,7 @@ class MainActivity : ComponentActivity() {
                                         openTasksSection(TaskSection.TODAY)
                                     },
                                     briefStoryTitle = brief.stories.firstOrNull()?.title,
-                                    briefPodcastTitle = brief.podcast?.title,
-                                    gymStats = healthViewModel.gymStats
+                                    briefPodcastTitle = brief.podcast?.title
                                 )
                             }
 
@@ -313,8 +312,7 @@ class MainActivity : ComponentActivity() {
                                     sectionRequestId = taskSectionRequestId,
                                     openAddRequest = taskQuickAdd,
                                     onOpenAddConsumed = { taskQuickAdd = false },
-                                    onOpenMenu = goHome,
-                                    onOpenForge = { openTopLevel(Screen.Fitness) }
+                                    onOpenMenu = goHome
                                 )
                             }
 

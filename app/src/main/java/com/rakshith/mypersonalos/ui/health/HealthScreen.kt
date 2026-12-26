@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.rakshith.mypersonalos.ui.common.formatMoney
+import com.rakshith.mypersonalos.ui.gym.ForgeGymEntryRow
 import com.rakshith.mypersonalos.ui.gym.ForgeGymStreakCard
 import com.rakshith.mypersonalos.ui.gym.ForgeGymWeekCard
 import com.rakshith.mypersonalos.ui.gym.ForgeTodaySessionCard
@@ -99,7 +100,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class HealthSection { WORKOUT, DIET }
+enum class HealthSection { WORKOUT, GYM, DIET }
 
 @Composable
 fun HealthScreen(
@@ -110,8 +111,9 @@ fun HealthScreen(
     val section = runCatching { HealthSection.valueOf(sectionName) }
         .getOrDefault(HealthSection.WORKOUT)
     var showTargets by remember { mutableStateOf(false) }
+    var pendingPlanRequest by remember { mutableIntStateOf(0) }
 
-    BackHandler(enabled = section == HealthSection.DIET) {
+    BackHandler(enabled = section != HealthSection.WORKOUT) {
         sectionName = HealthSection.WORKOUT.name
     }
 
@@ -148,7 +150,27 @@ fun HealthScreen(
                         actionIcon = ForgeIcons.Fork,
                         onAction = { sectionName = HealthSection.DIET.name }
                     )
-                    WorkoutTab(viewModel)
+                    WorkoutTab(
+                        viewModel = viewModel,
+                        openPlanRequest = pendingPlanRequest,
+                        onOpenPlanRequestConsumed = { pendingPlanRequest = 0 },
+                        onOpenGymTracker = { sectionName = HealthSection.GYM.name }
+                    )
+                }
+                HealthSection.GYM -> {
+                    ForgeTopBar(
+                        eyebrow = "The Studio · Streak",
+                        title = "Gym tracker",
+                        backLabel = "Back to Forge",
+                        onBack = { sectionName = HealthSection.WORKOUT.name }
+                    )
+                    GymTrackerTab(
+                        viewModel = viewModel,
+                        onOpenPlan = {
+                            pendingPlanRequest += 1
+                            sectionName = HealthSection.WORKOUT.name
+                        }
+                    )
                 }
                 HealthSection.DIET -> {
                     ForgeTopBar(
@@ -185,9 +207,9 @@ private fun ForgeTopBar(
     title: String,
     backLabel: String,
     onBack: (() -> Unit)?,
-    actionLabel: String,
-    actionIcon: ImageVector,
-    onAction: () -> Unit
+    actionLabel: String? = null,
+    actionIcon: ImageVector? = null,
+    onAction: (() -> Unit)? = null
 ) {
     Row(
         modifier = Modifier
@@ -234,34 +256,36 @@ private fun ForgeTopBar(
                 maxLines = 1
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Row(
-            modifier = Modifier
-                .heightIn(min = 38.dp)
-                .clip(circle)
-                .background(
-                    Brush.verticalGradient(listOf(Color(0x2EFFB547), Color(0x0FFFB547))),
-                    circle
+        if (actionLabel != null && actionIcon != null && onAction != null) {
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 38.dp)
+                    .clip(circle)
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0x2EFFB547), Color(0x0FFFB547))),
+                        circle
+                    )
+                    .border(1.dp, Color(0x57FFB547), circle)
+                    .clickable(role = Role.Button, onClick = onAction)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = actionIcon,
+                    contentDescription = null,
+                    modifier = Modifier.size(15.dp),
+                    tint = Color(0xFFFFC15A)
                 )
-                .border(1.dp, Color(0x57FFB547), circle)
-                .clickable(role = Role.Button, onClick = onAction)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = actionIcon,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                tint = Color(0xFFFFC15A)
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                text = actionLabel,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFFFC15A),
-                maxLines = 1
-            )
+                Spacer(Modifier.width(5.dp))
+                Text(
+                    text = actionLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFFC15A),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -269,7 +293,12 @@ private fun ForgeTopBar(
 /* ------------------------------------------------------------------ workout */
 
 @Composable
-private fun WorkoutTab(viewModel: HealthViewModel) {
+private fun WorkoutTab(
+    viewModel: HealthViewModel,
+    openPlanRequest: Int = 0,
+    onOpenPlanRequestConsumed: () -> Unit = {},
+    onOpenGymTracker: () -> Unit = {}
+) {
     var editingExercise by remember { mutableStateOf<HealthExercise?>(null) }
     var dialogDay by remember { mutableIntStateOf(1) }
     var showExerciseDialog by remember { mutableStateOf(false) }
@@ -282,9 +311,6 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
     DisposableEffect(Unit) {
         onDispose { viewModel.markWorkoutLeft() }
     }
-    LaunchedEffect(Unit) {
-        if (viewModel.consumeWorkoutReset()) expandedMask = 0
-    }
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -294,11 +320,28 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
     val weekTotal = viewModel.weekTotal
     val gymStats = viewModel.gymStats
     val planIndex = gymStats.todayPlanIndex
-    val planExerciseCount = exercises.count { it.dayIndex == planIndex }
     val phaseCount = exercises.count { it.dayIndex in 1..6 }
     val recoveryExercises = exercises
         .filter { it.dayIndex == 7 }
         .sortedWith(compareBy({ it.sortOrder }, { it.name.lowercase() }))
+
+    LaunchedEffect(openPlanRequest) {
+        val reset = viewModel.consumeWorkoutReset()
+        if (openPlanRequest > 0) {
+            onOpenPlanRequestConsumed()
+            // Indexes: 0 hero, 1 gym tracker entry, 2 training-week header,
+            // 3..8 the six Forge phases, 9.. the recovery items.
+            if (planIndex in 1..6) {
+                expandedMask = (if (reset) 0 else expandedMask) or (1 shl (planIndex - 1))
+                scope.launch { listState.animateScrollToItem(2 + planIndex) }
+            } else {
+                if (reset) expandedMask = 0
+                scope.launch { listState.animateScrollToItem(3 + ForgePhases.size) }
+            }
+        } else if (reset) {
+            expandedMask = 0
+        }
+    }
 
     LazyColumn(
         state = listState,
@@ -315,36 +358,8 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                 onRestore = { confirmRestore = true }
             )
         }
-        item(key = "gym-week") {
-            ForgeGymWeekCard(
-                stats = gymStats,
-                onSelectTarget = { viewModel.setGymWeeklyTarget(it) }
-            )
-        }
-        item(key = "gym-streak") {
-            ForgeGymStreakCard(stats = gymStats)
-        }
-        item(key = "gym-today") {
-            val plan = WorkoutDays.firstOrNull { it.index == planIndex }
-            ForgeTodaySessionCard(
-                stats = gymStats,
-                dayTitle = plan?.title ?: "Training",
-                focus = plan?.focus ?: "Strength session",
-                exerciseCount = planExerciseCount,
-                onToggleToday = { viewModel.toggleGymSession() },
-                onOpenPlan = {
-                    // Indexes: 0 hero, 1 gym week, 2 streak, 3 today's session,
-                    // 4 training-week header, then one item per Forge phase.
-                    if (planIndex in 1..6) {
-                        expandedMask = expandedMask or (1 shl (planIndex - 1))
-                        scope.launch { listState.animateScrollToItem(4 + planIndex) }
-                    } else {
-                        scope.launch {
-                            listState.animateScrollToItem(5 + ForgePhases.size)
-                        }
-                    }
-                }
-            )
+        item(key = "gym-entry") {
+            ForgeGymEntryRow(onClick = onOpenGymTracker)
         }
         item(key = "training-week") {
             ForgeSectionRow(
@@ -505,6 +520,44 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
         ) {
             ForgeDialogMessage(
                 "Your current exercises and this week's ticks will be replaced with the original six-phase plan and recovery day."
+            )
+        }
+    }
+}
+
+@Composable
+private fun GymTrackerTab(
+    viewModel: HealthViewModel,
+    onOpenPlan: () -> Unit
+) {
+    val gymStats = viewModel.gymStats
+    val exercises = viewModel.exercises
+    val planIndex = gymStats.todayPlanIndex
+    val plan = WorkoutDays.firstOrNull { it.index == planIndex }
+    val planExerciseCount = exercises.count { it.dayIndex == planIndex }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(11.dp)
+    ) {
+        item(key = "gym-week") {
+            ForgeGymWeekCard(
+                stats = gymStats,
+                onSelectTarget = { viewModel.setGymWeeklyTarget(it) }
+            )
+        }
+        item(key = "gym-streak") {
+            ForgeGymStreakCard(stats = gymStats)
+        }
+        item(key = "gym-today") {
+            ForgeTodaySessionCard(
+                stats = gymStats,
+                dayTitle = plan?.title ?: "Training",
+                focus = plan?.focus ?: "Strength session",
+                exerciseCount = planExerciseCount,
+                onToggleToday = { viewModel.toggleGymSession() },
+                onOpenPlan = onOpenPlan
             )
         }
     }
