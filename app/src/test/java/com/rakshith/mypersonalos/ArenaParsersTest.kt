@@ -3,6 +3,7 @@ package com.rakshith.mypersonalos
 import com.rakshith.mypersonalos.ui.arena.CricketParser
 import com.rakshith.mypersonalos.ui.arena.F1Parser
 import com.rakshith.mypersonalos.ui.arena.F1Race
+import com.rakshith.mypersonalos.ui.arena.formatRaceDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -10,6 +11,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Locale
 
 class ArenaParsersTest {
 
@@ -83,7 +86,7 @@ class ArenaParsersTest {
     }
 
     @Test
-    fun f1StartDateWithoutTimeFallsBackToMidnightUtc() {
+    fun f1DateOnlyRaceNeverInventsMidnightAndShowsOnlyDate() {
         val race = F1Race(
             season = "2027",
             round = 2,
@@ -95,7 +98,67 @@ class ArenaParsersTest {
             timeUtc = null,
             url = null
         )
-        assertEquals(Instant.parse("2027-03-21T00:00:00Z"), race.startsAt)
+        assertFalse(race.hasTime)
+        assertNull(race.startsAtOrNull)
+        assertNull(race.startsAt)
+        assertEquals(
+            "Sun 21 Mar 2027",
+            formatRaceDate(race, ZoneOffset.UTC, Locale.US)
+        )
+
+        // Blank and malformed times are treated exactly like a missing time.
+        for (bad in listOf("", "   ", "not-a-time", "25:61:00Z", "04:00:00+bad")) {
+            val malformed = race.copy(timeUtc = bad)
+            assertFalse("timeUtc=$bad must not yield a start time", malformed.hasTime)
+            assertNull(malformed.startsAtOrNull)
+            assertEquals("Sun 21 Mar 2027", formatRaceDate(malformed, ZoneOffset.UTC, Locale.US))
+        }
+        // Malformed calendar dates also stay null instead of crashing.
+        assertNull(race.copy(date = "not-a-date", timeUtc = "04:00:00Z").startsAtOrNull)
+    }
+
+    @Test
+    fun f1TimedRaceKeepsLocalizedStartInstantAndCountdownTarget() {
+        val timed = F1Race(
+            season = "2027",
+            round = 2,
+            raceName = "Test GP",
+            circuitName = "Circuit",
+            locality = "City",
+            country = "Country",
+            date = "2027-03-21",
+            timeUtc = "04:00:00Z",
+            url = null
+        )
+        assertTrue(timed.hasTime)
+        assertEquals(Instant.parse("2027-03-21T04:00:00Z"), timed.startsAtOrNull)
+        assertEquals(timed.startsAtOrNull, timed.startsAt)
+        assertEquals(
+            "Sun 21 Mar · 04:00 local",
+            formatRaceDate(timed, ZoneOffset.UTC, Locale.US)
+        )
+        // The same instant renders in the viewer's zone (e.g. IST = UTC+05:30).
+        assertEquals(
+            "Sun 21 Mar · 09:30 local",
+            formatRaceDate(timed, ZoneOffset.ofHoursMinutes(5, 30), Locale.US)
+        )
+    }
+
+    @Test
+    fun f1ParseNextWithoutTimeStaysDateOnly() {
+        val json = """
+            {"MRData":{"RaceTable":{"Races":[{
+              "season":"2027","round":"3","raceName":"Late Confirmed GP",
+              "date":"2027-04-11",
+              "Circuit":{"circuitName":"Night Circuit",
+                "Location":{"locality":"Somewhere","country":"Elsewhere"}}
+            }]}}}
+        """.trimIndent()
+        val race = F1Parser.parseNext(json)
+        assertNotNull(race)
+        assertFalse(race!!.hasTime)
+        assertNull(race.startsAtOrNull)
+        assertEquals("Sun 11 Apr 2027", formatRaceDate(race, ZoneOffset.UTC, Locale.US))
     }
 
     @Test

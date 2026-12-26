@@ -12,9 +12,11 @@ data class ArenaUiState(
     val cricket: List<CricketMatch> = emptyList(),
     val cricketFetchedAt: Long? = null,
     val cricketError: String? = null,
+    val cricketFromCache: Boolean = false,
     val f1: F1Snapshot? = null,
     val f1FetchedAt: Long? = null,
     val f1Error: String? = null,
+    val f1FromCache: Boolean = false,
     val refreshing: Boolean = false,
     val loaded: Boolean = false
 )
@@ -22,7 +24,9 @@ data class ArenaUiState(
 class ArenaViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = ArenaRepository(application)
     private var cacheLoaded = false
-    private var lastFetchAt = 0L
+
+    /** Last refresh that actually reached a feed; failed refreshes leave this untouched so retries stay immediate. */
+    private var lastFreshAt = 0L
 
     var state by mutableStateOf(ArenaUiState())
         private set
@@ -37,14 +41,16 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
                     state = state.copy(
                         cricket = cached.cricket,
                         cricketFetchedAt = cached.cricketFetchedAt,
+                        cricketFromCache = cached.cricketFromCache,
                         f1 = cached.f1,
                         f1FetchedAt = cached.f1FetchedAt,
+                        f1FromCache = cached.f1FromCache,
                         loaded = true
                     )
                 }
             }
             val now = System.currentTimeMillis()
-            if (!state.refreshing && now - lastFetchAt > OPEN_REFRESH_WINDOW_MS) {
+            if (!state.refreshing && now - lastFreshAt > OPEN_REFRESH_WINDOW_MS) {
                 refreshInternal()
             } else if (state.cricket.isNotEmpty() || state.f1 != null) {
                 state = state.copy(loaded = true)
@@ -61,24 +67,27 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
         if (state.refreshing) return
         state = state.copy(refreshing = true)
         val fresh = runCatching { repository.refresh() }.getOrNull()
-        lastFetchAt = System.currentTimeMillis()
-        state = if (fresh != null) {
-            state.copy(
+        if (fresh != null) {
+            // Only a pass that reached at least one feed counts as fresh; cached-only or
+            // failed passes keep lastFreshAt back so the next onOpen() retries right away.
+            if (fresh.anyFresh) lastFreshAt = System.currentTimeMillis()
+            state = state.copy(
                 cricket = fresh.cricket,
                 cricketFetchedAt = fresh.cricketFetchedAt,
                 cricketError = fresh.cricketError,
+                cricketFromCache = fresh.cricketFromCache,
                 f1 = fresh.f1,
                 f1FetchedAt = fresh.f1FetchedAt,
                 f1Error = fresh.f1Error,
+                f1FromCache = fresh.f1FromCache,
                 refreshing = false,
                 loaded = true
             )
         } else {
-            state.copy(
-                cricketError = state.cricketError
-                    ?: "Couldn't refresh right now. Pull to try again.",
-                f1Error = state.f1Error
-                    ?: "Couldn't refresh right now. Pull to try again.",
+            // Keep saved content; replace any stale offline/partial error with a plain retry message.
+            state = state.copy(
+                cricketError = GENERIC_RETRY_MESSAGE,
+                f1Error = GENERIC_RETRY_MESSAGE,
                 refreshing = false,
                 loaded = true
             )
@@ -87,5 +96,6 @@ class ArenaViewModel(application: Application) : AndroidViewModel(application) {
 
     private companion object {
         const val OPEN_REFRESH_WINDOW_MS = 30_000L
+        const val GENERIC_RETRY_MESSAGE = "Couldn't refresh right now. Pull to try again."
     }
 }

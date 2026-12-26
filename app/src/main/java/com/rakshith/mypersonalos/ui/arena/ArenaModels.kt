@@ -38,18 +38,29 @@ data class F1Race(
             .distinct()
             .joinToString(", ")
 
-    /** Start instant in UTC; dates without a time use midnight UTC. */
-    val startsAt: Instant?
-        get() = runCatching {
-            val day = LocalDate.parse(date)
-            val time = timeUtc
+    /** Start instant in UTC only when the feed supplied a valid start time. */
+    val startsAtOrNull: Instant?
+        get() {
+            val rawTime = timeUtc
                 ?.trim()
                 ?.removeSuffix("Z")
+                ?.removeSuffix("z")
                 ?.takeIf { it.isNotBlank() }
-                ?.let { LocalTime.parse(it) }
-                ?: LocalTime.MIDNIGHT
-            day.atTime(time).toInstant(ZoneOffset.UTC)
-        }.getOrNull()
+                ?: return null
+            return runCatching {
+                val day = LocalDate.parse(date)
+                val time = LocalTime.parse(rawTime)
+                day.atTime(time).toInstant(ZoneOffset.UTC)
+            }.getOrNull()
+        }
+
+    /** True when this race has a usable start time (not a date-only entry). */
+    val hasTime: Boolean
+        get() = startsAtOrNull != null
+
+    /** Backwards-compatible alias; never invents midnight for date-only races. */
+    val startsAt: Instant?
+        get() = startsAtOrNull
 }
 
 data class F1PodiumEntry(

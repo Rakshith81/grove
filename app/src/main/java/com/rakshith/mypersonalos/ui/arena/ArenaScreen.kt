@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,7 +65,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -72,6 +73,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -83,10 +85,6 @@ import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.health.ForgeDisplay
 import com.rakshith.mypersonalos.ui.health.ForgeIcons
 import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -143,7 +141,13 @@ fun ArenaScreen(
     BackHandler(enabled = tab == ArenaTab.F1) { tabName = ArenaTab.CRICKET.name }
 
     fun openLink(link: String) {
-        if (link.isBlank()) return
+        // Public feeds are external input: launch only absolute http/https URLs.
+        if (!isSafeFeedLink(link)) return
+        val uri = runCatching { Uri.parse(link.trim()) }.getOrNull() ?: return
+        val scheme = uri.scheme
+        if (!scheme.equals("http", ignoreCase = true) && !scheme.equals("https", ignoreCase = true)) {
+            return
+        }
         runCatching {
             val intent = CustomTabsIntent.Builder()
                 .setShowTitle(true)
@@ -153,7 +157,7 @@ fun ArenaScreen(
                         .build()
                 )
                 .build()
-            intent.launchUrl(context, Uri.parse(link))
+            intent.launchUrl(context, uri)
         }
     }
 
@@ -161,8 +165,21 @@ fun ArenaScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ArenaPalette.Bg)
-            .drawBehind { drawArenaBackdrop() }
     ) {
+        // Decorative backdrop: silent looping real footage (Formula 1 / cricket
+        // clips supplied by the user, with poster frame and Compose fallback),
+        // crossfaded across tab switches. Sits behind every control and card.
+        Crossfade(
+            targetState = tab,
+            modifier = Modifier.fillMaxSize(),
+            animationSpec = tween(180),
+            label = "arenaBackdrop"
+        ) { backdropTab ->
+            ArenaVideoBackdrop(
+                tab = backdropTab,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
         Column(Modifier.fillMaxSize()) {
             ArenaTopBar(
                 refreshing = state.refreshing,
@@ -181,7 +198,14 @@ fun ArenaScreen(
             } else {
                 state.f1?.isEmpty == false
             }
-            if (savedError != null && hasSavedContent) {
+            val showingSavedCopy = if (tab == ArenaTab.CRICKET) {
+                state.cricketFromCache
+            } else {
+                state.f1FromCache
+            }
+            // Saved-copy banner only when the displayed data really includes cached
+            // feed bodies; partial fresh failures use a small inline note instead.
+            if (savedError != null && hasSavedContent && showingSavedCopy) {
                 ArenaSavedCopyBanner(
                     accent = tab.accent,
                     offline = isOfflineMessage(savedError),
@@ -217,64 +241,28 @@ fun ArenaScreen(
                     )
                 }
             ) {
-                when (tab) {
-                    ArenaTab.CRICKET -> CricketTab(
-                        state = state,
-                        onOpenLink = ::openLink,
-                        onRefresh = { viewModel.refresh() }
-                    )
-                    ArenaTab.F1 -> F1Tab(
-                        state = state,
-                        onOpenLink = ::openLink,
-                        onRefresh = { viewModel.refresh() }
-                    )
+                Crossfade(
+                    targetState = tab,
+                    modifier = Modifier.fillMaxSize(),
+                    animationSpec = tween(180),
+                    label = "arenaTabContent"
+                ) { contentTab ->
+                    when (contentTab) {
+                        ArenaTab.CRICKET -> CricketTab(
+                            state = state,
+                            onOpenLink = ::openLink,
+                            onRefresh = { viewModel.refresh() }
+                        )
+                        ArenaTab.F1 -> F1Tab(
+                            state = state,
+                            onOpenLink = ::openLink,
+                            onRefresh = { viewModel.refresh() }
+                        )
+                    }
                 }
             }
         }
     }
-}
-
-private fun DrawScope.drawArenaBackdrop() {
-    drawRect(
-        Brush.linearGradient(
-            colors = listOf(Color(0xFF0C1016), ArenaPalette.Bg, Color(0xFF05070A)),
-            start = Offset(0f, 0f),
-            end = Offset(size.width, size.height)
-        )
-    )
-    // Warm floodlight wash from the top corners.
-    drawRect(
-        Brush.radialGradient(
-            colors = listOf(Color(0x30FFD27A), Color.Transparent),
-            center = Offset(size.width * 0.12f, 0f),
-            radius = size.width * 1.1f
-        )
-    )
-    drawRect(
-        Brush.radialGradient(
-            colors = listOf(Color(0x22FF6B5A), Color.Transparent),
-            center = Offset(size.width * 0.94f, 0f),
-            radius = size.width * 0.95f
-        )
-    )
-    // Faint diagonal light shafts across the top of the page.
-    val step = 26.dp.toPx()
-    var x = -size.width * 0.3f
-    while (x < size.width * 1.2f) {
-        drawLine(
-            color = Color(0x09FFFFFF),
-            start = Offset(x, 0f),
-            end = Offset(x + size.height * 0.34f, size.height * 0.34f),
-            strokeWidth = 1.dp.toPx()
-        )
-        x += step
-    }
-    drawLine(
-        color = Color(0x14FFFFFF),
-        start = Offset(0f, 1.dp.toPx()),
-        end = Offset(size.width, 1.dp.toPx()),
-        strokeWidth = 1.dp.toPx()
-    )
 }
 
 @Composable
@@ -345,7 +333,10 @@ private fun ArenaTopBar(
                 .background(Color(0x0EFFFFFF))
                 .border(1.dp, Color(0x22FFFFFF), circle)
                 .clickable(enabled = !refreshing, role = Role.Button, onClick = onRefresh)
-                .semantics { contentDescription = "Refresh Arena" },
+                .semantics {
+                    contentDescription = "Refresh Arena"
+                    if (refreshing) stateDescription = "Refreshing"
+                },
             contentAlignment = Alignment.Center
         ) {
             if (refreshing) {
@@ -493,6 +484,11 @@ private fun CricketTab(
                 }
             }
         } else {
+            if (error != null && !state.cricketFromCache) {
+                item(key = "cricket-inline-note") {
+                    ArenaInlineNotice(text = error, accent = ArenaTab.CRICKET.accent)
+                }
+            }
             item(key = "cricket-header") {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     ArenaSectionHeader(
@@ -532,8 +528,10 @@ private fun CricketTab(
 
 /** Photo attribution shown in the expandable Cricket credits footer. */
 private val CRICKET_PHOTO_CREDITS = listOf(
-    "Stadium banner & standby photo — “Barsapara Cricket Stadium match under floodlights” by Javs1233, CC BY-SA 4.0",
-    "Cricket roundel — “Cricketer bowled” by Lemonlolly, CC BY-SA 3.0"
+    "Real photographs from Wikimedia Commons, cropped, resized and colour-graded for the dark Arena (arena_cricket_banner, arena_cricket_state, arena_cricket_crest, arena_room_cricket)",
+    "Banner: Shaheed Veer Narayan Singh International Stadium Raipur — VishuN, CC BY-SA 4.0 · State: Trent Bridge at Night — PaddyBriggs, public domain · Room: Eden Gardens during IPL match 04 — Tarunsamanta, CC BY-SA 4.0 · Crest: Cricketer bowled — Lemonlolly, CC BY-SA 3.0",
+    "Animated stadium backdrop — real aerial cricket-stadium footage from a user-supplied clip, bundled as a silent looping video (arena_bg_cricket.mp4) with a still poster and a Compose-drawn fallback",
+    "Real grounds, players, kits and sponsor boards appear in these photos; no endorsement is implied — full sources and licences in ARENA_PHOTO_CREDITS.md"
 )
 
 @Composable
@@ -779,6 +777,9 @@ private fun F1Tab(
     val hasContent = f1 != null && !f1.isEmpty
     val error = state.f1Error
     val offline = isOfflineMessage(error)
+    // Topics are resolved once per feed snapshot (keyword topic or stable id hash),
+    // with adjacent fallback cards stepped apart so neighbors never share art.
+    val newsArts = remember(f1?.news) { f1NewsArtList(f1?.news.orEmpty()) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 10.dp, bottom = 30.dp),
@@ -831,6 +832,11 @@ private fun F1Tab(
                 }
             }
         } else {
+            if (error != null && !state.f1FromCache) {
+                item(key = "f1-inline-note") {
+                    ArenaInlineNotice(text = error, accent = ArenaTab.F1.accent)
+                }
+            }
             item(key = "f1-next") { F1NextRaceCard(snapshot = f1!!) }
             f1?.lastRace?.let { last ->
                 if (last.podium.isNotEmpty()) {
@@ -852,11 +858,8 @@ private fun F1Tab(
                     items = f1.news,
                     key = { _, article -> "f1-news-${article.id}" }
                 ) { index, article ->
-                    val newsArtRes = when (index % 3) {
-                        0 -> R.drawable.arena_f1_news_a
-                        1 -> R.drawable.arena_f1_news_b
-                        else -> R.drawable.arena_f1_news_c
-                    }
+                    val art = newsArts.getOrNull(index) ?: f1NewsArt(article)
+                    val newsArtRes = f1NewsArtRes(art)
                     F1NewsCard(
                         article = article,
                         artRes = newsArtRes,
@@ -881,11 +884,11 @@ private fun F1Tab(
 
 /** Photo attribution shown in the expandable Formula 1 credits footer. */
 private val F1_PHOTO_CREDITS = listOf(
-    "Race car banner & roundel — “2024 British Grand Prix, Verstappen (1)” by Jen Ross, CC BY 2.0",
-    "Fireworks finale & standby photo — “Firework Abu Dhabi Grand Prix 2015” by Willo2173, CC BY 2.0",
-    "Podium banner & story thumb — “FIA F1 Austria 2022 Podium Race (1)” by Lukas Raich, CC BY-SA 4.0",
-    "Standings banner — “2015 Abu Dhabi Grand Prix – Race start” by Berik, CC BY-SA 2.0",
-    "Story thumbs — “2024 British GP qualifying – Norris” by 5225C, CC BY-SA 4.0; “Formula One Grand Prix Singapore 2013 – Ferrari 2” by Benjamin Goetzinger, CC BY-SA 4.0"
+    "Real photographs from Wikimedia Commons, cropped, resized and colour-graded for the dark Arena (arena_f1_banner, arena_f1_state, arena_f1_finale, arena_f1_podium, arena_f1_standings, arena_f1_crest, arena_room_f1)",
+    "Banner: 2024 British GP, Verstappen — Jen Ross, CC BY 2.0 · Pit lane 2014 Singapore GP — Morio, CC BY-SA 4.0 · Firework Abu Dhabi GP 2015 — Willo2173, CC BY 2.0 · 2019 Hungarian GP podium — Michał Obrochta, CC BY-SA 4.0 · 2010 Malaysian GP opening lap — Morio, CC BY-SA 3.0 · Red Bull RB16B at F1 Exhibition — Hullian111, CC BY-SA 4.0 · The Race begins 26th Sept 2008 — William Cho, CC BY-SA 2.0",
+    "Paddock wire thumbnails a–f, matched to each story's topic: 2010 Canadian GP race start — Mark McArdle, CC BY-SA 2.0 · Max Verstappen 2024 Dutch GP — Steffen Prößdorf, CC BY-SA 4.0 · Super Aguri pit stop Sepang 2008 — Mohd Nor Azmil Abdul Rahman, CC BY 2.0 · 2012 Singapore GP, Maldonado — Dhonsky357, CC BY 2.0 · Singapore F1 night race 2012 skyline — chensiyuan, CC BY-SA 4.0 · 2013 Constructors' Championship Trophy — Ank Kumar, CC BY-SA 4.0",
+    "Animated race backdrop — real Formula 1 street-circuit footage from a user-supplied clip, bundled as a silent looping video (arena_bg_f1.mp4) with a still poster and a Compose-drawn fallback",
+    "Real drivers, teams, liveries, sponsor marks and trophies appear in these photos; no endorsement is implied — full sources and licences in ARENA_PHOTO_CREDITS.md"
 )
 
 @Composable
@@ -1033,14 +1036,60 @@ private fun F1NextRaceCard(snapshot: F1Snapshot) {
                     color = ArenaPalette.Muted,
                     maxLines = 1
                 )
-                Spacer(Modifier.height(12.dp))
-                RaceCountdown(next.startsAt)
-                Text(
-                    text = "Lights out shown in your local time zone.",
-                    modifier = Modifier.padding(top = 8.dp),
-                    fontSize = 9.sp,
-                    color = ArenaPalette.Dim
-                )
+                val startsAt = next.startsAtOrNull
+                if (startsAt != null && next.hasTime) {
+                    Spacer(Modifier.height(12.dp))
+                    RaceCountdown(startsAt)
+                    Text(
+                        text = "Lights out shown in your local time zone.",
+                        modifier = Modifier.padding(top = 8.dp),
+                        fontSize = 9.sp,
+                        color = ArenaPalette.Dim
+                    )
+                } else {
+                    // Date-only race (time still TBA): show the calendar date, a small
+                    // "Time TBC" line and a neutral note — never a fake local time or countdown.
+                    Text(
+                        text = "Time TBC",
+                        modifier = Modifier.padding(top = 3.dp),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.5.sp,
+                        color = ArenaPalette.Flood,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x14FFD27A))
+                            .border(1.dp, Color(0x40FFD27A), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(ArenaPalette.Flood)
+                        )
+                        Spacer(Modifier.width(7.dp))
+                        Text(
+                            text = "Start time not announced yet · no countdown",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ArenaPalette.Body,
+                            maxLines = 2
+                        )
+                    }
+                    Text(
+                        text = "The countdown starts once the F1 feed confirms a start time.",
+                        modifier = Modifier.padding(top = 8.dp),
+                        fontSize = 9.sp,
+                        lineHeight = 12.sp,
+                        color = ArenaPalette.Dim
+                    )
+                }
             } else {
                 Text(
                     text = "SEASON COMPLETE",
@@ -1099,8 +1148,7 @@ private fun F1NextRaceCard(snapshot: F1Snapshot) {
 }
 
 @Composable
-private fun RaceCountdown(target: Instant?) {
-    if (target == null) return
+private fun RaceCountdown(target: Instant) {
     val remainingMillis by produceState(
         initialValue = target.toEpochMilli() - System.currentTimeMillis(),
         key1 = target
@@ -1984,6 +2032,45 @@ private fun ArenaSectionHeader(
     }
 }
 
+/**
+ * Subtle inline notice inside a populated tab (e.g. some Formula 1 sub-feeds
+ * failed while fresh data from the others is on screen). Never a saved-copy banner.
+ */
+@Composable
+private fun ArenaInlineNotice(
+    text: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0x12FFFFFF))
+            .border(1.dp, accent.copy(alpha = 0.30f), shape)
+            .padding(horizontal = 11.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(5.dp)
+                .clip(CircleShape)
+                .background(accent)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = text,
+            fontSize = 10.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = ArenaPalette.Body,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 private fun isOfflineMessage(message: String?): Boolean =
     message != null && (
         message.contains("offline", ignoreCase = true) ||
@@ -2522,7 +2609,7 @@ private fun ArenaPhotoCredits(
             )
             Spacer(Modifier.width(7.dp))
             Text(
-                text = "PHOTO CREDITS · WIKIMEDIA COMMONS",
+                text = "PHOTO CREDITS · REAL PHOTOS & FOOTAGE",
                 modifier = Modifier.weight(1f),
                 fontSize = 8.sp,
                 letterSpacing = 1.1.sp,
@@ -2558,8 +2645,8 @@ private fun ArenaPhotoCredits(
                     )
                 }
                 Text(
-                    text = "Photos from Wikimedia Commons, cropped and darkened for the dark Arena. " +
-                        "Shared under their Creative Commons licenses; full sources in ARENA_PHOTO_CREDITS.md.",
+                    text = "Real photographs from Wikimedia Commons and user-supplied looping footage, cropped and colour-graded for the dark Arena. " +
+                        "Full sources and licences in ARENA_PHOTO_CREDITS.md.",
                     fontSize = 8.5.sp,
                     lineHeight = 12.sp,
                     color = ArenaPalette.Dim
@@ -2582,32 +2669,4 @@ private fun ArenaSourceNote(text: String) {
 }
 
 /* ------------------------------------------------------------------ formats */
-
-private val raceDateFormatter = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.getDefault())
-private val raceDateTimeFormatter = DateTimeFormatter.ofPattern("EEE d MMM · HH:mm", Locale.getDefault())
-private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
-private val newsDateFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
-private val savedFormatter = DateTimeFormatter.ofPattern("d MMM · HH:mm", Locale.getDefault())
-
-private fun formatRaceDate(race: F1Race): String {
-    val instant = race.startsAt
-    return if (instant != null) {
-        val local = instant.atZone(ZoneId.systemDefault())
-        "${raceDateTimeFormatter.format(local)} local"
-    } else {
-        runCatching { raceDateFormatter.format(LocalDate.parse(race.date)) }.getOrDefault(race.date)
-    }
-}
-
-private fun formatShortDate(date: String): String =
-    runCatching { shortDateFormatter.format(LocalDate.parse(date)) }.getOrDefault(date)
-
-private fun formatNewsDate(millis: Long): String =
-    runCatching {
-        newsDateFormatter.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
-    }.getOrDefault("")
-
-private fun formatSavedAt(millis: Long): String =
-    runCatching {
-        savedFormatter.format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
-    }.getOrDefault("")
+// Date, news and saved-time formatting helpers live in ArenaFormatting.kt.

@@ -3,6 +3,7 @@ package com.rakshith.mypersonalos.ui.arena
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import com.rakshith.mypersonalos.BuildConfig
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +33,7 @@ class ArenaFetcher(
         require(url.startsWith("https://")) { "Only https:// feeds are supported." }
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Aranya/2.3 (Android; Arena)")
+            .header("User-Agent", arenaUserAgent(BuildConfig.VERSION_NAME))
             .header("Accept", accept)
             .build()
         client.newCall(request).execute().use { response ->
@@ -84,9 +85,13 @@ data class ArenaFeedData(
     val cricket: List<CricketMatch> = emptyList(),
     val cricketFetchedAt: Long? = null,
     val cricketError: String? = null,
+    val cricketFromCache: Boolean = false,
     val f1: F1Snapshot? = null,
     val f1FetchedAt: Long? = null,
-    val f1Error: String? = null
+    val f1Error: String? = null,
+    val f1FromCache: Boolean = false,
+    /** True when at least one feed returned a fresh network response on this pass. */
+    val anyFresh: Boolean = false
 )
 
 /**
@@ -141,8 +146,11 @@ class ArenaRepository(
         ArenaFeedData(
             cricket = cricket.orEmpty(),
             cricketFetchedAt = if (cricket != null) cricketEntry?.at else null,
+            cricketFromCache = cricket != null,
             f1 = f1,
-            f1FetchedAt = entries.mapNotNull { it?.at }.minOrNull()
+            f1FetchedAt = entries.mapNotNull { it?.at }.minOrNull(),
+            f1FromCache = f1 != null,
+            anyFresh = false
         )
     }
 
@@ -212,7 +220,15 @@ class ArenaRepository(
             .any { it.failed } ||
             listOf(nextParsed, lastParsed, driversParsed, constructorsParsed, newsParsed)
                 .any { it?.isFailure == true }
+        // "Saved copy" means the displayed content actually includes cached feed bodies.
+        val cricketFromCache = cricket != null && cricketFeed.fromCache
+        val f1FromCache = f1 != null && listOf(nextFeed, lastFeed, driversFeed, constructorsFeed, newsFeed)
+            .any { it.body != null && it.fromCache }
+        val anyFresh = listOf(cricketFeed, nextFeed, lastFeed, driversFeed, constructorsFeed, newsFeed)
+            .any { it.body != null && !it.fromCache && !it.failed }
         val f1Error = when {
+            anyFeedProblem && f1 != null && !f1FromCache ->
+                "Some F1 feeds couldn't refresh; showing available data"
             anyFeedProblem && f1 != null ->
                 "Offline or feed issue · showing saved Formula 1 data"
             anyFeedProblem ->
@@ -228,9 +244,12 @@ class ArenaRepository(
             cricket = cricket.orEmpty(),
             cricketFetchedAt = if (cricket != null) cricketFeed.at else null,
             cricketError = cricketError,
+            cricketFromCache = cricketFromCache,
             f1 = f1,
             f1FetchedAt = f1FetchedAt,
-            f1Error = f1Error
+            f1Error = f1Error,
+            f1FromCache = f1FromCache,
+            anyFresh = anyFresh
         )
     }
 
