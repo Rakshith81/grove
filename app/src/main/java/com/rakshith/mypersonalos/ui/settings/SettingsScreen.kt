@@ -164,7 +164,8 @@ fun SettingsScreen(
             }.onSuccess { summary ->
                 onDataRestored()
                 backupStatus = "Restored ${summary.transactions} transactions, " +
-                    "${summary.tasks} tasks, ${summary.exercises} exercises and ${summary.meals} meals."
+                    "${summary.tasks} tasks, ${summary.exercises} exercises, " +
+                    "${summary.meals} meals and ${summary.gymSessions} gym sessions."
             }.onFailure { error ->
                 backupFailed = true
                 backupStatus = error.message ?: "Could not restore the backup."

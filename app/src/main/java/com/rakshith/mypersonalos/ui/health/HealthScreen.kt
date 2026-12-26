@@ -90,6 +90,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.rakshith.mypersonalos.ui.common.formatMoney
+import com.rakshith.mypersonalos.ui.gym.ForgeGymStreakCard
+import com.rakshith.mypersonalos.ui.gym.ForgeGymWeekCard
+import com.rakshith.mypersonalos.ui.gym.ForgeTodaySessionCard
 import java.time.LocalDate
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -284,10 +287,14 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
     }
 
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val weekKey = viewModel.weekKey
     val exercises = viewModel.exercises
     val weekDone = viewModel.weekDone
     val weekTotal = viewModel.weekTotal
+    val gymStats = viewModel.gymStats
+    val planIndex = gymStats.todayPlanIndex
+    val planExerciseCount = exercises.count { it.dayIndex == planIndex }
     val phaseCount = exercises.count { it.dayIndex in 1..6 }
     val recoveryExercises = exercises
         .filter { it.dayIndex == 7 }
@@ -306,6 +313,37 @@ private fun WorkoutTab(viewModel: HealthViewModel) {
                 total = weekTotal,
                 onReset = { confirmReset = true },
                 onRestore = { confirmRestore = true }
+            )
+        }
+        item(key = "gym-week") {
+            ForgeGymWeekCard(
+                stats = gymStats,
+                onSelectTarget = { viewModel.setGymWeeklyTarget(it) }
+            )
+        }
+        item(key = "gym-streak") {
+            ForgeGymStreakCard(stats = gymStats)
+        }
+        item(key = "gym-today") {
+            val plan = WorkoutDays.firstOrNull { it.index == planIndex }
+            ForgeTodaySessionCard(
+                stats = gymStats,
+                dayTitle = plan?.title ?: "Training",
+                focus = plan?.focus ?: "Strength session",
+                exerciseCount = planExerciseCount,
+                onToggleToday = { viewModel.toggleGymSession() },
+                onOpenPlan = {
+                    // Indexes: 0 hero, 1 gym week, 2 streak, 3 today's session,
+                    // 4 training-week header, then one item per Forge phase.
+                    if (planIndex in 1..6) {
+                        expandedMask = expandedMask or (1 shl (planIndex - 1))
+                        scope.launch { listState.animateScrollToItem(4 + planIndex) }
+                    } else {
+                        scope.launch {
+                            listState.animateScrollToItem(5 + ForgePhases.size)
+                        }
+                    }
+                }
             )
         }
         item(key = "training-week") {

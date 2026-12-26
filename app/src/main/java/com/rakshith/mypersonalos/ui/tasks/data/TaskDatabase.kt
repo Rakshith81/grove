@@ -18,9 +18,11 @@ import com.rakshith.mypersonalos.ui.health.data.WorkoutExerciseEntity
         TaskNoteEntity::class,
         LifeRecordEntity::class,
         WorkoutExerciseEntity::class,
-        DietMealEntity::class
+        DietMealEntity::class,
+        GymSessionEntity::class,
+        GymSettingsEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = true
 )
 abstract class TaskDatabase : RoomDatabase() {
@@ -87,6 +89,21 @@ abstract class TaskDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE IF EXISTS ai_chat_messages")
             }
         }
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS gym_sessions (" +
+                        "date TEXT NOT NULL PRIMARY KEY, " +
+                        "dayIndex INTEGER NOT NULL, " +
+                        "completedAtMillis INTEGER NOT NULL)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS gym_settings (" +
+                        "id INTEGER NOT NULL PRIMARY KEY, " +
+                        "weeklyTarget INTEGER NOT NULL)"
+                )
+            }
+        }
         @Volatile private var instance: TaskDatabase? = null
 
         fun get(context: Context): TaskDatabase = instance ?: synchronized(this) {
@@ -94,7 +111,7 @@ abstract class TaskDatabase : RoomDatabase() {
                 context.applicationContext,
                 TaskDatabase::class.java,
                 "mypersonalos-tasks.db"
-            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6).build().also { instance = it }
+            ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7).build().also { instance = it }
         }
     }
 }

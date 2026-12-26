@@ -11,6 +11,13 @@ import androidx.lifecycle.viewModelScope
 import com.rakshith.mypersonalos.AppPreferences
 import com.rakshith.mypersonalos.ui.health.data.DietMealEntity
 import com.rakshith.mypersonalos.ui.health.data.WorkoutExerciseEntity
+import com.rakshith.mypersonalos.ui.gym.DEFAULT_GYM_TARGET
+import com.rakshith.mypersonalos.ui.gym.GymStats
+import com.rakshith.mypersonalos.ui.gym.gymStats
+import com.rakshith.mypersonalos.ui.gym.normalizeGymTarget
+import com.rakshith.mypersonalos.ui.gym.planDayIndex
+import com.rakshith.mypersonalos.ui.tasks.data.GymSessionEntity
+import com.rakshith.mypersonalos.ui.tasks.data.GymSettingsEntity
 import com.rakshith.mypersonalos.ui.tasks.data.TaskDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,9 +30,15 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
 
     private val _exercises = mutableStateListOf<HealthExercise>()
     private val _meals = mutableStateListOf<DietMeal>()
+    private val _gymSessions = mutableStateListOf<GymSessionEntity>()
+    private var _gymWeeklyTarget by mutableIntStateOf(DEFAULT_GYM_TARGET)
 
     val exercises: List<HealthExercise> get() = _exercises
     val meals: List<DietMeal> get() = _meals
+    val gymSessions: List<GymSessionEntity> get() = _gymSessions
+    val gymWeeklyTarget: Int get() = _gymWeeklyTarget
+    val gymStats: GymStats
+        get() = gymStats(_gymSessions.map { it.date }, _gymWeeklyTarget, LocalDate.now())
 
     var foodBudgetPaise by mutableLongStateOf(preferences.foodBudgetPaise)
         private set
@@ -62,6 +75,40 @@ class HealthViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch(Dispatchers.IO) {
             if (dao.exerciseCount() == 0) dao.saveExercises(defaultExercises())
             if (dao.mealCount() == 0) dao.saveMeals(defaultMeals())
+        }
+        viewModelScope.launch {
+            TaskDatabase.get(application).taskDao().observeGymSessions().collect { rows ->
+                _gymSessions.clear()
+                _gymSessions.addAll(rows)
+            }
+        }
+        viewModelScope.launch {
+            TaskDatabase.get(application).taskDao().observeGymSettings().collect { row ->
+                _gymWeeklyTarget = normalizeGymTarget(row?.weeklyTarget ?: DEFAULT_GYM_TARGET)
+            }
+        }
+    }
+
+    /** Shared with the Tasks tab: one gym session per calendar day. */
+    fun toggleGymSession(date: LocalDate = LocalDate.now()) {
+        val taskDao = TaskDatabase.get(getApplication()).taskDao()
+        val key = date.toString()
+        val dayIndex = planDayIndex(date)
+        val exists = _gymSessions.any { it.date == key }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (exists) {
+                taskDao.deleteGymSession(key)
+            } else {
+                taskDao.saveGymSession(GymSessionEntity(key, dayIndex, System.currentTimeMillis()))
+            }
+        }
+    }
+
+    fun setGymWeeklyTarget(target: Int) {
+        val taskDao = TaskDatabase.get(getApplication()).taskDao()
+        val normalized = normalizeGymTarget(target)
+        viewModelScope.launch(Dispatchers.IO) {
+            taskDao.saveGymSettings(GymSettingsEntity(weeklyTarget = normalized))
         }
     }
 

@@ -68,6 +68,8 @@ import com.rakshith.mypersonalos.ui.common.greetingForHour
 import com.rakshith.mypersonalos.ui.common.humanDate
 import com.rakshith.mypersonalos.ui.common.safePercent
 import com.rakshith.mypersonalos.ui.common.todayLong
+import com.rakshith.mypersonalos.ui.gym.GymStats
+import com.rakshith.mypersonalos.ui.gym.HomeGymCard
 import com.rakshith.mypersonalos.ui.money.DailySpend
 import com.rakshith.mypersonalos.ui.money.Transaction
 import com.rakshith.mypersonalos.ui.tasks.Priority
@@ -123,7 +125,8 @@ fun DashboardScreen(
     onAddTask: () -> Unit,
     briefStoryTitle: String? = null,
     briefPodcastTitle: String? = null,
-    onNavigateToHabits: () -> Unit = onNavigateToTasks
+    onNavigateToHabits: () -> Unit = onNavigateToTasks,
+    gymStats: GymStats? = null
 ) {
     val done = todayTasks.count { it.isCompleted }
     val total = todayTasks.size
@@ -140,6 +143,15 @@ fun DashboardScreen(
                 displayName = displayName,
                 onOpenSettings = onNavigateToSettings
             )
+        }
+
+        if (gymStats != null) {
+            item(key = "gym-summary") {
+                HomeGymCard(
+                    stats = gymStats,
+                    onOpenForge = onNavigateToFitness
+                )
+            }
         }
 
         item {

@@ -9,6 +9,10 @@ import com.rakshith.mypersonalos.ui.money.data.FinanceDatabase
 import com.rakshith.mypersonalos.ui.money.data.InvestmentContributionEntity
 import com.rakshith.mypersonalos.ui.money.data.MoneyTransactionEntity
 import com.rakshith.mypersonalos.ui.money.data.MonthlyBudgetEntity
+import com.rakshith.mypersonalos.ui.gym.DEFAULT_GYM_TARGET
+import com.rakshith.mypersonalos.ui.gym.normalizeGymTarget
+import com.rakshith.mypersonalos.ui.tasks.data.GymSessionEntity
+import com.rakshith.mypersonalos.ui.tasks.data.GymSettingsEntity
 import com.rakshith.mypersonalos.ui.tasks.data.HabitCheckInEntity
 import com.rakshith.mypersonalos.ui.tasks.data.HabitEntity
 import com.rakshith.mypersonalos.ui.tasks.data.LifeRecordEntity
@@ -20,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /**
  * Plain-JSON backup of every local record and the small preference set.
@@ -31,8 +36,8 @@ import org.json.JSONObject
  */
 object GroveBackup {
     const val FORMAT = "grove-backup"
-    /** Version 2 adds repeat rules; version 1 backups still restore. */
-    const val VERSION = 2
+    /** Version 3 adds gym sessions and the shared weekly target; older backups still restore. */
+    const val VERSION = 3
 
     data class Summary(
         val transactions: Int,
@@ -41,7 +46,8 @@ object GroveBackup {
         val habits: Int,
         val notes: Int,
         val exercises: Int,
-        val meals: Int
+        val meals: Int,
+        val gymSessions: Int = 0
     )
 
     suspend fun export(context: Context): String = withContext(Dispatchers.IO) {
@@ -67,6 +73,7 @@ object GroveBackup {
                     .put("balanceHidden", preferences.balanceHidden)
                     .put("foodBudgetPaise", preferences.foodBudgetPaise)
                     .put("proteinTargetGrams", preferences.proteinTargetGrams)
+                    .put("arenaF1SoundEnabled", preferences.arenaF1SoundEnabled)
             )
             .put(
                 "money",
@@ -89,6 +96,12 @@ object GroveBackup {
                 JSONObject()
                     .put("exercises", healthDao.getAllExercises().toJsonArray { it.toJson() })
                     .put("meals", healthDao.getAllMeals().toJsonArray { it.toJson() })
+            )
+            .put(
+                "gym",
+                JSONObject()
+                    .put("sessions", taskDao.getAllGymSessions().toJsonArray { it.toJson() })
+                    .put("weeklyTarget", taskDao.getGymSettings()?.weeklyTarget ?: DEFAULT_GYM_TARGET)
             )
             .toString(2)
     }
@@ -117,6 +130,13 @@ object GroveBackup {
         // Assistant; it is intentionally ignored instead of failing the restore.
         val exercises = health.objects("exercises") { it.toExercise() }
         val meals = health.objects("meals") { it.toMeal() }
+        val gym = root.optJSONObject("gym") ?: JSONObject()
+        val gymSessions = gym.objects("sessions") { it.toGymSession() }
+        val gymSettings = if (gym.has("weeklyTarget")) {
+            GymSettingsEntity(weeklyTarget = normalizeGymTarget(gym.optInt("weeklyTarget", DEFAULT_GYM_TARGET)))
+        } else {
+            null
+        }
 
         val financeDatabase = FinanceDatabase.getInstance(context)
         financeDatabase.financeDao().replaceAll(transactions, investments, budgets)
@@ -125,6 +145,7 @@ object GroveBackup {
         val previousTasks = database.taskDao().getAllTasks()
         database.taskDao().replaceAll(taskRows, habits, checkIns, notes, lifeRecords)
         database.healthDao().replaceAll(exercises, meals)
+        database.taskDao().replaceGymData(gymSessions, gymSettings)
 
         // Rebuild alarms so notifications match the restored schedule instead of
         // the records that were just removed.
@@ -149,6 +170,9 @@ object GroveBackup {
             if (prefs.has("proteinTargetGrams")) {
                 AppPreferences(context).proteinTargetGrams = prefs.optInt("proteinTargetGrams")
             }
+            if (prefs.has("arenaF1SoundEnabled")) {
+                AppPreferences(context).arenaF1SoundEnabled = prefs.optBoolean("arenaF1SoundEnabled", true)
+            }
         }
 
         Summary(
@@ -158,7 +182,8 @@ object GroveBackup {
             habits = habits.size,
             notes = notes.size,
             exercises = exercises.size,
-            meals = meals.size
+            meals = meals.size,
+            gymSessions = gymSessions.size
         )
     }
 
@@ -331,6 +356,22 @@ object GroveBackup {
         metricTwo = nullableDouble("metricTwo"),
         createdAtMillis = optLong("createdAtMillis")
     )
+
+    private fun GymSessionEntity.toJson() = JSONObject()
+        .put("date", date)
+        .put("dayIndex", dayIndex)
+        .put("completedAtMillis", completedAtMillis)
+
+    private fun JSONObject.toGymSession(): GymSessionEntity {
+        val day = requiredString("date")
+        // Validate the date before writing so a bad backup cannot poison weekly stats.
+        runCatching { LocalDate.parse(day) }.getOrElse { error("Backup contains an invalid gym session date.") }
+        return GymSessionEntity(
+            date = day,
+            dayIndex = optInt("dayIndex", 1).coerceIn(1, 7),
+            completedAtMillis = optLong("completedAtMillis")
+        )
+    }
 
     private fun WorkoutExerciseEntity.toJson() = JSONObject()
         .put("id", id)

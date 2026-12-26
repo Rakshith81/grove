@@ -1,9 +1,19 @@
 package com.rakshith.mypersonalos.ui.tasks
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.rakshith.mypersonalos.ui.gym.DEFAULT_GYM_TARGET
+import com.rakshith.mypersonalos.ui.gym.GymStats
+import com.rakshith.mypersonalos.ui.gym.gymStats
+import com.rakshith.mypersonalos.ui.gym.normalizeGymTarget
+import com.rakshith.mypersonalos.ui.gym.planDayIndex
+import com.rakshith.mypersonalos.ui.tasks.data.GymSessionEntity
+import com.rakshith.mypersonalos.ui.tasks.data.GymSettingsEntity
 import com.rakshith.mypersonalos.ui.tasks.data.TaskDatabase
 import com.rakshith.mypersonalos.ui.tasks.data.TaskEntity
 import com.rakshith.mypersonalos.ui.tasks.data.HabitEntity
@@ -25,6 +35,8 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     private val _checkIns = mutableStateListOf<HabitCheckInEntity>()
     private val _allCheckIns = mutableStateListOf<HabitCheckInEntity>()
     private val _notes = mutableStateListOf<TaskNote>()
+    private val _gymSessions = mutableStateListOf<GymSessionEntity>()
+    private var _gymWeeklyTarget by mutableIntStateOf(DEFAULT_GYM_TARGET)
     private val checkInDate = MutableStateFlow(LocalDate.now().toString())
     private var recurringChecked = false
     val tasks: List<Task> get() = _tasks
@@ -32,6 +44,10 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
     val checkIns: List<HabitCheckInEntity> get() = _checkIns
     val allCheckIns: List<HabitCheckInEntity> get() = _allCheckIns
     val notes: List<TaskNote> get() = _notes
+    val gymSessions: List<GymSessionEntity> get() = _gymSessions
+    val gymWeeklyTarget: Int get() = _gymWeeklyTarget
+    val gymStats: GymStats
+        get() = gymStats(_gymSessions.map { it.date }, _gymWeeklyTarget, LocalDate.now())
 
     init {
         viewModelScope.launch {
@@ -87,9 +103,41 @@ class TaskViewModel(application: Application) : AndroidViewModel(application) {
                 _notes.addAll(entries.map { TaskNote(it.id, it.title, it.body, it.createdAtMillis) })
             }
         }
+        viewModelScope.launch {
+            dao.observeGymSessions().collect { rows ->
+                _gymSessions.clear()
+                _gymSessions.addAll(rows)
+            }
+        }
+        viewModelScope.launch {
+            dao.observeGymSettings().collect { row ->
+                _gymWeeklyTarget = normalizeGymTarget(row?.weeklyTarget ?: DEFAULT_GYM_TARGET)
+            }
+        }
     }
 
     fun showHabitDate(date: String) { checkInDate.value = date }
+
+    /** Tick or clear one calendar day's gym session (one session per day). */
+    fun toggleGymSession(date: LocalDate = LocalDate.now()) {
+        val key = date.toString()
+        val dayIndex = planDayIndex(date)
+        val exists = _gymSessions.any { it.date == key }
+        viewModelScope.launch(Dispatchers.IO) {
+            if (exists) {
+                dao.deleteGymSession(key)
+            } else {
+                dao.saveGymSession(GymSessionEntity(key, dayIndex, System.currentTimeMillis()))
+            }
+        }
+    }
+
+    fun setGymWeeklyTarget(target: Int) {
+        val normalized = normalizeGymTarget(target)
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.saveGymSettings(GymSettingsEntity(weeklyTarget = normalized))
+        }
+    }
 
     fun tasksFor(date: String): List<Task> = _tasks.filter { it.scheduledDate == date }
     val completedTasks: List<Task> get() = _tasks.filter { it.isCompleted }

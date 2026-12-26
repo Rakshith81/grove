@@ -122,6 +122,44 @@ interface TaskDao {
     @Query("DELETE FROM life_records")
     suspend fun deleteAllLifeRecords()
 
+    @Query("SELECT * FROM gym_sessions ORDER BY date ASC")
+    fun observeGymSessions(): Flow<List<GymSessionEntity>>
+
+    @Query("SELECT * FROM gym_sessions")
+    suspend fun getAllGymSessions(): List<GymSessionEntity>
+
+    @Upsert
+    suspend fun saveGymSession(session: GymSessionEntity)
+
+    @Upsert
+    suspend fun saveGymSessions(sessions: List<GymSessionEntity>)
+
+    @Query("DELETE FROM gym_sessions WHERE date = :date")
+    suspend fun deleteGymSession(date: String)
+
+    @Query("DELETE FROM gym_sessions")
+    suspend fun deleteAllGymSessions()
+
+    @Query("SELECT * FROM gym_settings WHERE id = 1")
+    fun observeGymSettings(): Flow<GymSettingsEntity?>
+
+    @Query("SELECT * FROM gym_settings WHERE id = 1")
+    suspend fun getGymSettings(): GymSettingsEntity?
+
+    @Upsert
+    suspend fun saveGymSettings(settings: GymSettingsEntity)
+
+    @Query("DELETE FROM gym_settings")
+    suspend fun deleteAllGymSettings()
+
+    @Transaction
+    suspend fun replaceGymData(sessions: List<GymSessionEntity>, settings: GymSettingsEntity?) {
+        deleteAllGymSessions()
+        deleteAllGymSettings()
+        saveGymSessions(sessions)
+        if (settings != null) saveGymSettings(settings)
+    }
+
     /** Replace every task-side row inside one transaction when a backup is restored. */
     @Transaction
     suspend fun replaceAll(

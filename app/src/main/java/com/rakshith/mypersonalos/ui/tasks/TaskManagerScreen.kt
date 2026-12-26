@@ -109,6 +109,9 @@ import com.rakshith.mypersonalos.ui.common.localDateToEpochMillis
 import com.rakshith.mypersonalos.ui.common.safePercent
 import com.rakshith.mypersonalos.ui.common.utcDateMillisToLocalDate
 import androidx.activity.compose.BackHandler
+import com.rakshith.mypersonalos.ui.health.WorkoutDays
+import com.rakshith.mypersonalos.ui.gym.GymTaskRow
+import com.rakshith.mypersonalos.ui.gym.GymTasksCard
 import com.rakshith.mypersonalos.ui.theme.GlyphTone
 import com.rakshith.mypersonalos.ui.theme.Room
 import com.rakshith.mypersonalos.ui.theme.RoomEmptyState
@@ -162,7 +165,8 @@ fun TaskManagerScreen(
     openAddRequest: Boolean = false,
     onOpenAddConsumed: () -> Unit = {},
     onOpenMenu: (() -> Unit)? = null,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    onOpenForge: (() -> Unit)? = null
 ) {
     var sectionName by rememberSaveable(initialSection, sectionRequestId) {
         mutableStateOf(initialSection.name)
@@ -316,7 +320,8 @@ fun TaskManagerScreen(
                     onEdit = { openTaskEditor(it) },
                     onDelete = { taskToDelete = it },
                     onAdd = { openTaskEditor(null) },
-                    onOpenSection = { openSection(it) }
+                    onOpenSection = { openSection(it) },
+                    onOpenForge = onOpenForge
                 )
                 TaskSection.CALENDAR -> CalendarPage(
                     viewModel = viewModel,
@@ -517,8 +522,12 @@ private fun TodoPage(
     onEdit: (Task) -> Unit,
     onDelete: (Task) -> Unit,
     onAdd: () -> Unit,
-    onOpenSection: (TaskSection) -> Unit
+    onOpenSection: (TaskSection) -> Unit,
+    onOpenForge: (() -> Unit)? = null
 ) {
+    val gymStats = viewModel.gymStats
+    val gymPlan = WorkoutDays.firstOrNull { it.index == gymStats.todayPlanIndex }
+    val isToday = selectedDate == LocalDate.now()
     var query by remember { mutableStateOf("") }
     var statusFilter by remember { mutableStateOf("All") }
     val filtered = dayTasks.filter { task ->
@@ -594,6 +603,13 @@ private fun TodoPage(
                     )
                 }
             }
+        }
+        item(key = "gym-week") {
+            GymTasksCard(
+                stats = gymStats,
+                onToggleToday = { viewModel.toggleGymSession() },
+                onSelectTarget = { viewModel.setGymWeeklyTarget(it) }
+            )
         }
         item { TaskSectionShortcuts(onOpenSection = onOpenSection) }
         item {
@@ -677,6 +693,17 @@ private fun TodoPage(
                 actionLabel = if (dayTasks.isNotEmpty()) "Add" else null,
                 onAction = if (dayTasks.isNotEmpty()) onAdd else null
             )
+        }
+        if (isToday && query.isBlank() && statusFilter == "All") {
+            item(key = "gym-task-row") {
+                GymTaskRow(
+                    stats = gymStats,
+                    dayTitle = gymPlan?.title ?: "Training",
+                    focus = gymPlan?.focus ?: "Strength session",
+                    onToggleToday = { viewModel.toggleGymSession() },
+                    onStartWorkout = onOpenForge
+                )
+            }
         }
         if (filtered.isEmpty()) {
             item {

@@ -54,3 +54,21 @@ data class LifeRecordEntity(
     val metricTwo: Double?,
     val createdAtMillis: Long
 )
+
+/**
+ * One gym session per calendar day, shared by Tasks and Forge so ticking the
+ * gym task and finishing a Forge session write the same record.
+ */
+@Entity(tableName = "gym_sessions")
+data class GymSessionEntity(
+    @PrimaryKey val date: String,
+    val dayIndex: Int = 1,
+    val completedAtMillis: Long
+)
+
+/** Single-row weekly gym target (sessions per week), shared by every screen. */
+@Entity(tableName = "gym_settings")
+data class GymSettingsEntity(
+    @PrimaryKey val id: Int = 1,
+    val weeklyTarget: Int = 4
+)

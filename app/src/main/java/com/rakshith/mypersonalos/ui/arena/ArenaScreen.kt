@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SportsCricket
 import androidx.compose.material.icons.filled.SportsMotorsports
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -81,6 +83,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.rakshith.mypersonalos.AppPreferences
 import com.rakshith.mypersonalos.R
 import com.rakshith.mypersonalos.ui.health.ForgeDisplay
 import com.rakshith.mypersonalos.ui.health.ForgeIcons
@@ -136,6 +139,8 @@ fun ArenaScreen(
     val state = viewModel.state
     val context = LocalContext.current
     val pullState = rememberPullToRefreshState()
+    val preferences = remember(context) { AppPreferences(context) }
+    var f1SoundEnabled by rememberSaveable { mutableStateOf(preferences.arenaF1SoundEnabled) }
 
     LaunchedEffect(Unit) { viewModel.onOpen() }
     BackHandler(enabled = tab == ArenaTab.F1) { tabName = ArenaTab.CRICKET.name }
@@ -159,6 +164,12 @@ fun ArenaScreen(
                 .build()
             intent.launchUrl(context, uri)
         }
+    }
+
+    // F1 engine audio exists only while the Formula 1 tab is selected; on
+    // Cricket the composable is not composed, so its player is released.
+    if (tab == ArenaTab.F1) {
+        ArenaF1EngineSound(enabled = f1SoundEnabled)
     }
 
     Box(
@@ -256,7 +267,13 @@ fun ArenaScreen(
                         ArenaTab.F1 -> F1Tab(
                             state = state,
                             onOpenLink = ::openLink,
-                            onRefresh = { viewModel.refresh() }
+                            onRefresh = { viewModel.refresh() },
+                            soundEnabled = f1SoundEnabled,
+                            onToggleSound = {
+                                val next = !f1SoundEnabled
+                                f1SoundEnabled = next
+                                preferences.arenaF1SoundEnabled = next
+                            }
                         )
                     }
                 }
@@ -771,7 +788,9 @@ private fun CricketSideRow(
 private fun F1Tab(
     state: ArenaUiState,
     onOpenLink: (String) -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    soundEnabled: Boolean = true,
+    onToggleSound: () -> Unit = {}
 ) {
     val f1 = state.f1
     val hasContent = f1 != null && !f1.isEmpty
@@ -785,6 +804,9 @@ private fun F1Tab(
         contentPadding = PaddingValues(start = 15.dp, end = 15.dp, top = 10.dp, bottom = 30.dp),
         verticalArrangement = Arrangement.spacedBy(11.dp)
     ) {
+        item(key = "f1-engine-sound") {
+            F1EngineSoundPill(enabled = soundEnabled, onToggle = onToggleSound)
+        }
         if (!hasContent && (state.refreshing || !state.loaded)) {
             item(key = "f1-loading") {
                 ArenaLoadingState(
@@ -888,8 +910,80 @@ private val F1_PHOTO_CREDITS = listOf(
     "Banner: 2024 British GP, Verstappen — Jen Ross, CC BY 2.0 · Pit lane 2014 Singapore GP — Morio, CC BY-SA 4.0 · Firework Abu Dhabi GP 2015 — Willo2173, CC BY 2.0 · 2019 Hungarian GP podium — Michał Obrochta, CC BY-SA 4.0 · 2010 Malaysian GP opening lap — Morio, CC BY-SA 3.0 · Red Bull RB16B at F1 Exhibition — Hullian111, CC BY-SA 4.0 · The Race begins 26th Sept 2008 — William Cho, CC BY-SA 2.0",
     "Paddock wire thumbnails a–f, matched to each story's topic: 2010 Canadian GP race start — Mark McArdle, CC BY-SA 2.0 · Max Verstappen 2024 Dutch GP — Steffen Prößdorf, CC BY-SA 4.0 · Super Aguri pit stop Sepang 2008 — Mohd Nor Azmil Abdul Rahman, CC BY 2.0 · 2012 Singapore GP, Maldonado — Dhonsky357, CC BY 2.0 · Singapore F1 night race 2012 skyline — chensiyuan, CC BY-SA 4.0 · 2013 Constructors' Championship Trophy — Ank Kumar, CC BY-SA 4.0",
     "Animated race backdrop — real Formula 1 street-circuit footage from a user-supplied clip, bundled as a silent looping video (arena_bg_f1.mp4) with a still poster and a Compose-drawn fallback",
+    "F1 engine sound — Williams-Renault FW18 (1996) leaving Goodwood, recorded by Edvvc, CC BY-SA 3.0, via Wikimedia Commons; cut and cross-faded into a short loop (arena_f1_engine.m4a) with a mute toggle in the Formula 1 tab",
     "Real drivers, teams, liveries, sponsor marks and trophies appear in these photos; no endorsement is implied — full sources and licences in ARENA_PHOTO_CREDITS.md"
 )
+
+@Composable
+private fun F1EngineSoundPill(enabled: Boolean, onToggle: () -> Unit) {
+    val accent = ArenaTab.F1.accent
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Color(0xB30E1218))
+            .border(1.dp, ArenaPalette.Line, shape)
+            .clickable(role = Role.Switch, onClick = onToggle)
+            .semantics {
+                contentDescription = if (enabled) "Mute F1 engine sound" else "Play F1 engine sound"
+            }
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(accent.copy(alpha = if (enabled) 0.16f else 0.07f))
+                .border(1.dp, accent.copy(alpha = if (enabled) 0.38f else 0.18f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (enabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                contentDescription = null,
+                tint = if (enabled) accent else ArenaPalette.Muted,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+        Spacer(Modifier.width(9.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = "F1 ENGINE SOUND",
+                fontSize = 8.5.sp,
+                letterSpacing = 1.3.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1
+            )
+            Text(
+                text = if (enabled) "Real V10 pass-by on loop · tap to mute" else "Muted · tap to play engine sound",
+                fontSize = 10.5.sp,
+                color = if (enabled) ArenaPalette.Body else ArenaPalette.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Box(
+            modifier = Modifier
+                .width(34.dp)
+                .height(20.dp)
+                .clip(CircleShape)
+                .background(if (enabled) accent.copy(alpha = 0.30f) else Color(0x1FFFFFFF))
+                .border(1.dp, if (enabled) accent.copy(alpha = 0.62f) else ArenaPalette.Line, CircleShape)
+                .padding(2.dp),
+            contentAlignment = if (enabled) Alignment.CenterEnd else Alignment.CenterStart
+        ) {
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .clip(CircleShape)
+                    .background(if (enabled) accent else ArenaPalette.Muted)
+            )
+        }
+    }
+}
 
 @Composable
 private fun F1NextRaceCard(snapshot: F1Snapshot) {

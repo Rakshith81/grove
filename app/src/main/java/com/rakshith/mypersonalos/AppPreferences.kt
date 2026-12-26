@@ -51,6 +51,11 @@ class AppPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_READING_SEEDED, false)
         set(value) = prefs.edit().putBoolean(KEY_READING_SEEDED, value).apply()
 
+    /** Mute toggle for the looping F1 engine sound in the Arena Formula 1 tab. */
+    var arenaF1SoundEnabled: Boolean
+        get() = prefs.getBoolean(KEY_ARENA_F1_SOUND, true)
+        set(value) = prefs.edit().putBoolean(KEY_ARENA_F1_SOUND, value).apply()
+
     private companion object {
         const val FILE = "mypersonalos_preferences"
         const val KEY_THEME = "theme_mode"
@@ -60,5 +65,6 @@ class AppPreferences(context: Context) {
         const val KEY_PROTEIN_TARGET = "protein_target_grams"
         const val KEY_READING_TOPICS = "reading_topics"
         const val KEY_READING_SEEDED = "reading_seeded"
+        const val KEY_ARENA_F1_SOUND = "arena_f1_sound_enabled"
     }
 }

@@ -44,6 +44,22 @@ The poster WebPs are still frames taken from the encoded loops and are used
 under the video surface before the first decoded frame (and whenever playback
 is disabled before it starts).
 
+## F1 engine audio (Aranya 2.5.0)
+
+| Bundled file | Used in | Source | Licence | Changes |
+| --- | --- | --- | --- | --- |
+| `raw/arena_f1_engine.m4a` | Arena → Formula 1 tab only (looping engine sound; muted on Cricket) | `File:Williams-Renault FW18 (1996).ogg` by **Edvvc**, Wikimedia Commons, https://commons.wikimedia.org/wiki/File:Williams-Renault_FW18_(1996).ogg — Williams-Renault FW18 leaving the Goodwood Festival of Speed, 2010 | CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/ | Decoded to mono; 5.00 s loop cut from the engine pass (~2.78–7.78 s) with a 180 ms circular equal-power cross-fade at the quiet seam; DC removed; peak-normalised; encoded AAC-LC mono 44.1 kHz 112 kbps |
+
+The recording is a real historic Formula 1 car (Williams-Renault FW18, 1996
+championship car) at Goodwood, not a synthesised or generic engine sound. No
+endorsement by Edvvc, Williams, Renault, Goodwood or Formula 1 is implied.
+Playback code: `ArenaF1EngineSound.kt` (`MediaPlayer` on the music stream,
+modest 0.40 volume). The player is only composed while the Formula 1 tab is
+showing, pauses when the app is not `RESUMED` or animations are disabled, and is
+released on tab switch, so Cricket stays silent. The F1 tab sound pill toggles
+audio; the choice persists in `AppPreferences.arenaF1SoundEnabled`.
+Export tooling: `outputs/arena_audio_encode.py`.
+
 ## Notes
 
 - Modified crops are derivative works of the source photographs (and the
